@@ -1,0 +1,30 @@
+{
+  "_comment": "CRadar 唯一配置源（DR-16 半径映射 / DR-21 内存阈值 / DR-24 LOD）。Python 与前端均须与此保持一致；tests/test_config_parity.js 会自动校验两端数值。",
+  "ring": {
+    "basePx": 60.0,
+    "pxPerHour": 60.0,
+    "maxHours": 8,
+    "_formula": "radiusPx(hours) = basePx + (hours - 1) * pxPerHour   (hours>=1)",
+    "_note": "1h=60px, 8h=480px。前端按 min(W,H)/2 归一化到画布；离线图按此绝对像素绘制。比例一致。"
+  },
+  "bucket": {
+    "stepMin": 60,
+    "maxMin": 480,
+    "_rule": "左开右闭 (k*60,(k+1)*60]；2h01m→3h 桶；整点归本桶（DR-14）"
+  },
+  "memory": {
+    "softMb": 64,
+    "hardMb": 160,
+    "_note": "软阈值降渲染精度，硬阈值显示内存不足空态（DR-21）"
+  },
+  "lod": {
+    "clusterBelowZoom": 11,
+    "canvasBelowZoom": 13,
+    "turfTolerance": 0.01,
+    "_note": "缩放<11聚合，11-13 Canvas，>=13全量marker（DR-24）"
+  },
+  "delay": {
+    "realtimeWindowHours": 3,
+    "_note": "12306正晚点仅未来3h；超出走前站推算并标注（DR-27）"
+  }
+}

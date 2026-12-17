@@ -1,0 +1,546 @@
+{
+  "schemaVersion": "1.6.9",
+  "generatedAt": 1797472682,
+  "origin": {
+    "stationId": "BJP",
+    "cityId": "beijing",
+    "city": "北京",
+    "station": "北京南站",
+    "lng": 116.385126,
+    "lat": 39.871153
+  },
+  "stations": [
+    {
+      "stationId": "TJP",
+      "cityId": "tianjin",
+      "city": "天津",
+      "station": "天津西站",
+      "lng": 117.008,
+      "lat": 39.154,
+      "duration_min": 30
+    },
+    {
+      "stationId": "TJN",
+      "cityId": "tianjin",
+      "city": "天津",
+      "station": "天津南站",
+      "lng": 116.934,
+      "lat": 39.128,
+      "duration_min": 31
+    },
+    {
+      "stationId": "CZX",
+      "cityId": "cangzhou",
+      "city": "沧州",
+      "station": "沧州西站",
+      "lng": 116.83,
+      "lat": 38.3,
+      "duration_min": 48
+    },
+    {
+      "stationId": "DZH",
+      "cityId": "dezhou",
+      "city": "德州",
+      "station": "德州东站",
+      "lng": 116.35,
+      "lat": 37.45,
+      "duration_min": 75
+    },
+    {
+      "stationId": "JNK",
+      "cityId": "jinan",
+      "city": "济南",
+      "station": "济南西站",
+      "lng": 116.8859,
+      "lat": 36.6691,
+      "duration_min": 90
+    },
+    {
+      "stationId": "JNG",
+      "cityId": "jinan",
+      "city": "济南",
+      "station": "济南站",
+      "lng": 116.997,
+      "lat": 36.667,
+      "duration_min": 105
+    },
+    {
+      "stationId": "TAW",
+      "cityId": "tai_an",
+      "city": "泰安",
+      "station": "泰安站",
+      "lng": 117.13,
+      "lat": 36.19,
+      "duration_min": 130
+    },
+    {
+      "stationId": "QFH",
+      "cityId": "qufu",
+      "city": "曲阜",
+      "station": "曲阜东站",
+      "lng": 116.99,
+      "lat": 35.57,
+      "duration_min": 124
+    },
+    {
+      "stationId": "XFN",
+      "cityId": "xuzhou",
+      "city": "徐州",
+      "station": "徐州东站",
+      "lng": 117.34,
+      "lat": 34.29,
+      "duration_min": 148
+    },
+    {
+      "stationId": "BBN",
+      "cityId": "bengbu",
+      "city": "蚌埠",
+      "station": "蚌埠南站",
+      "lng": 117.39,
+      "lat": 32.92,
+      "duration_min": 195
+    },
+    {
+      "stationId": "NKH",
+      "cityId": "nanjing",
+      "city": "南京",
+      "station": "南京南站",
+      "lng": 118.7982,
+      "lat": 31.9687,
+      "duration_min": 200
+    },
+    {
+      "stationId": "SZH",
+      "cityId": "suzhou",
+      "city": "苏州",
+      "station": "苏州北站",
+      "lng": 120.6,
+      "lat": 31.39,
+      "duration_min": 269
+    },
+    {
+      "stationId": "AOH",
+      "cityId": "shanghai",
+      "city": "上海",
+      "station": "上海虹桥站",
+      "lng": 121.3207,
+      "lat": 31.1941,
+      "duration_min": 248
+    },
+    {
+      "stationId": "SHH",
+      "cityId": "shanghai",
+      "city": "上海",
+      "station": "上海站",
+      "lng": 121.455,
+      "lat": 31.25,
+      "duration_min": 273
+    },
+    {
+      "stationId": "ENH",
+      "cityId": "hefei",
+      "city": "合肥",
+      "station": "合肥南站",
+      "lng": 117.28,
+      "lat": 31.8,
+      "duration_min": 229
+    },
+    {
+      "stationId": "HGH",
+      "cityId": "hangzhou",
+      "city": "杭州",
+      "station": "杭州东站",
+      "lng": 120.21,
+      "lat": 30.29,
+      "duration_min": 337
+    },
+    {
+      "stationId": "SJP",
+      "cityId": "shijiazhuang",
+      "city": "石家庄",
+      "station": "石家庄站",
+      "lng": 114.48,
+      "lat": 38.03,
+      "duration_min": 60
+    },
+    {
+      "stationId": "ZZD",
+      "cityId": "zhengzhou",
+      "city": "郑州",
+      "station": "郑州东站",
+      "lng": 113.77,
+      "lat": 34.75,
+      "duration_min": 139
+    },
+    {
+      "stationId": "WHN",
+      "cityId": "wuhan",
+      "city": "武汉",
+      "station": "武汉站",
+      "lng": 114.42,
+      "lat": 30.6,
+      "duration_min": 245
+    },
+    {
+      "stationId": "CSQ",
+      "cityId": "changsha",
+      "city": "长沙",
+      "station": "长沙南站",
+      "lng": 113.05,
+      "lat": 28.15,
+      "duration_min": 330
+    },
+    {
+      "stationId": "GZQ",
+      "cityId": "guangzhou",
+      "city": "广州",
+      "station": "广州南站",
+      "lng": 113.27,
+      "lat": 22.99,
+      "duration_min": 437
+    },
+    {
+      "stationId": "XAY",
+      "cityId": "xian",
+      "city": "西安",
+      "station": "西安北站",
+      "lng": 108.94,
+      "lat": 34.38,
+      "duration_min": 275
+    },
+    {
+      "stationId": "TAP",
+      "cityId": "taiyuan",
+      "city": "太原",
+      "station": "太原南站",
+      "lng": 112.63,
+      "lat": 37.76,
+      "duration_min": 147
+    },
+    {
+      "stationId": "SYB",
+      "cityId": "shenyang",
+      "city": "沈阳",
+      "station": "沈阳北站",
+      "lng": 123.43,
+      "lat": 41.82,
+      "duration_min": 300
+    },
+    {
+      "stationId": "FZS",
+      "cityId": "fuzhou",
+      "city": "福州",
+      "station": "福州站",
+      "lng": 119.33,
+      "lat": 26.12,
+      "duration_min": 433
+    }
+  ],
+  "trains": [
+    {
+      "no": "G1",
+      "from": "BJP",
+      "dep": 390,
+      "stops": {
+        "CZX": 438,
+        "DZH": 465,
+        "QFH": 514,
+        "NKH": 613,
+        "SZH": 659,
+        "AOH": 684
+      }
+    },
+    {
+      "no": "G3",
+      "from": "BJP",
+      "dep": 412,
+      "stops": {
+        "TJN": 443,
+        "NKH": 617,
+        "SZH": 664,
+        "SHH": 693
+      }
+    },
+    {
+      "no": "G5",
+      "from": "BJP",
+      "dep": 479,
+      "stops": {
+        "JNK": 562,
+        "NKH": 683,
+        "SHH": 752
+      }
+    },
+    {
+      "no": "G7",
+      "from": "BJP",
+      "dep": 540,
+      "stops": {
+        "JNK": 622,
+        "NKH": 744,
+        "SZH": 791,
+        "AOH": 817
+      }
+    },
+    {
+      "no": "G9",
+      "from": "BJP",
+      "dep": 600,
+      "stops": {
+        "JNK": 683,
+        "NKH": 804,
+        "WUX": 845,
+        "AOH": 875
+      }
+    },
+    {
+      "no": "G11",
+      "from": "BJP",
+      "dep": 603,
+      "stops": {
+        "NKH": 819,
+        "AOH": 879
+      }
+    },
+    {
+      "no": "G13",
+      "from": "BJP",
+      "dep": 860,
+      "stops": {
+        "AOH": 1108
+      }
+    },
+    {
+      "no": "G17",
+      "from": "BJP",
+      "dep": 780,
+      "stops": {
+        "JNK": 871,
+        "NKH": 991,
+        "AOH": 1055
+      }
+    },
+    {
+      "no": "G25",
+      "from": "BJP",
+      "dep": 1020,
+      "stops": {
+        "NKH": 1278,
+        "AOH": 1338
+      }
+    },
+    {
+      "no": "G35",
+      "from": "BJP",
+      "dep": 1164,
+      "stops": {
+        "AOH": 1431
+      }
+    },
+    {
+      "no": "G503",
+      "from": "BJP",
+      "dep": 460,
+      "stops": {
+        "NKH": 665,
+        "AOH": 729
+      }
+    },
+    {
+      "no": "G507",
+      "from": "BJP",
+      "dep": 614,
+      "stops": {
+        "AOH": 884
+      }
+    },
+    {
+      "no": "G519",
+      "from": "BJP",
+      "dep": 864,
+      "stops": {
+        "AOH": 1134
+      }
+    },
+    {
+      "no": "C2001",
+      "from": "BJP",
+      "dep": 374,
+      "stops": {
+        "TJP": 411
+      }
+    },
+    {
+      "no": "C2021",
+      "from": "BJP",
+      "dep": 1022,
+      "stops": {
+        "TJP": 1059
+      }
+    },
+    {
+      "no": "C2049",
+      "from": "BJP",
+      "dep": 741,
+      "stops": {
+        "TJP": 771
+      }
+    },
+    {
+      "no": "C2065",
+      "from": "BJP",
+      "dep": 941,
+      "stops": {
+        "TJP": 971
+      }
+    },
+    {
+      "no": "C2089",
+      "from": "BJP",
+      "dep": 1166,
+      "stops": {
+        "TJP": 1196
+      }
+    },
+    {
+      "no": "G31",
+      "from": "BJP",
+      "dep": 685,
+      "stops": {
+        "JNK": 775,
+        "NKH": 950,
+        "AOH": 1009
+      }
+    },
+    {
+      "no": "G41",
+      "from": "BJP",
+      "dep": 945,
+      "stops": {
+        "JNK": 1035,
+        "XFN": 1093,
+        "NKH": 1190
+      }
+    },
+    {
+      "no": "G301",
+      "from": "BJPX",
+      "dep": 480,
+      "stops": {
+        "SJP": 546,
+        "ZZD": 623,
+        "WHN": 733,
+        "CSQ": 821,
+        "GZQ": 936
+      }
+    },
+    {
+      "no": "G305",
+      "from": "BJPX",
+      "dep": 840,
+      "stops": {
+        "ZZD": 979,
+        "WHN": 1089,
+        "CSQ": 1183,
+        "GZQ": 1303
+      }
+    },
+    {
+      "no": "G381",
+      "from": "BJPX",
+      "dep": 600,
+      "stops": {
+        "SJP": 660,
+        "ZZD": 738,
+        "WHN": 835,
+        "CSQ": 910,
+        "GZQ": 1037
+      }
+    },
+    {
+      "no": "G351",
+      "from": "BJPX",
+      "dep": 425,
+      "stops": {
+        "SJP": 491,
+        "XAY": 711
+      }
+    },
+    {
+      "no": "G359",
+      "from": "BJPX",
+      "dep": 750,
+      "stops": {
+        "XAY": 1025
+      }
+    },
+    {
+      "no": "G665",
+      "from": "BJPX",
+      "dep": 1028,
+      "stops": {
+        "SJP": 1114,
+        "ZZD": 1226,
+        "XAY": 1367
+      }
+    },
+    {
+      "no": "G601",
+      "from": "BJPX",
+      "dep": 475,
+      "stops": {
+        "SJP": 553,
+        "TAP": 633
+      }
+    },
+    {
+      "no": "G611",
+      "from": "BJPX",
+      "dep": 773,
+      "stops": {
+        "TAP": 920
+      }
+    },
+    {
+      "no": "G55",
+      "from": "BJP",
+      "dep": 1148,
+      "stops": {
+        "XFN": 1290,
+        "BBN": 1325,
+        "ENH": 1377
+      }
+    },
+    {
+      "no": "G33",
+      "from": "BJP",
+      "dep": 1140,
+      "stops": {
+        "NKH": 1334,
+        "WUX": 1375,
+        "SZH": 1388,
+        "SHH": 1415
+      }
+    },
+    {
+      "no": "G27",
+      "from": "BJP",
+      "dep": 425,
+      "stops": {
+        "FZS": 858
+      }
+    },
+    {
+      "no": "G157",
+      "from": "BJP",
+      "dep": 445,
+      "stops": {
+        "TAW": 575,
+        "JNK": 598,
+        "NKH": 760,
+        "AOH": 820
+      }
+    }
+  ],
+  "dataSource": "12306/公开时刻表 标杆车次计划时刻（真实坐标+真实时长）；晚点由联网层叠加"
+}

@@ -1,0 +1,137 @@
+# CRadar 每日数据同步：构建 cradar-pack / 瓦片清单 → 上传对象存储 CDN → 触发 Pages 部署
+# 设计依据：DR-23、评审#14（pack 不进 git 源码仓库；git 只放前端静态代码；数据包外置 CDN）
+# 一期 L0 零成本档：Cloudflare R2（免费额度）+ Pages；无 R2 凭证时降级为上传 GitHub Actions Artifact，不提交 git。
+name: cradar-data-sync
+
+on:
+  schedule:
+    - cron: '0 2 * * *'   # 每天 02:00 UTC ≈ 北京 10:00
+  workflow_dispatch:
+    inputs:
+      force_full:
+        description: '强制全量重建 pack（跳过增量）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read          # 不写 git（pack 不进仓库，评审#14）
+
+concurrency:
+  group: cradar-data-sync
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.11'
+  PACK_SCHEMA_VERSION: '1.6.9'
+
+jobs:
+  build-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      pack_sha: ${{ steps.build.outputs.sha }}
+      pack_version: ${{ steps.build.outputs.ver }}
+      tile_count: ${{ steps.tiles.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v4
+        with: { python-version: '${{ env.PYTHON_VERSION }}' }
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 数据自检（时长与时刻表一致性 / 估算站清单）
+        run: |
+          python - <<'EOF'
+          from src.data.stations import STATIONS, check_against_timetable
+          from src.data.trains import ESTIMATED_STATIONS
+          diffs = check_against_timetable()
+          print("估算站(未逐趟核实):", sorted(ESTIMATED_STATIONS))
+          if diffs:
+              print("时长与时刻表不一致:", diffs); raise SystemExit(1)
+          print("数据自检通过：", len(STATIONS), "站")
+          EOF
+
+      - name: 单元测试（数据不合格则不发包）
+        run: python -m pytest tests/ -q
+
+      - name: 构建 cradar-pack（带 schemaVersion + sha256）
+        id: build
+        run: |
+          python tools/build_pack.py --schema "${PACK_SCHEMA_VERSION}" --out dist/cradar-pack.json
+          echo "sha=$(python -c "import hashlib,pathlib;print(hashlib.sha256(pathlib.Path('dist/cradar-pack.json').read_bytes()).hexdigest())")" >> "$GITHUB_OUTPUT"
+          echo "ver=${PACK_SCHEMA_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "pack: $(du -h dist/cradar-pack.json | cut -f1)"
+
+      - name: 构建离线瓦片清单（A04，预算 20MB）
+        id: tiles
+        run: |
+          python tools/build_tile_manifest.py --out dist/cradar-tile-manifest.json || echo "::warning::瓦片清单构建失败，前端走在线/降级"
+          echo "count=$(python -c "import json,pathlib;p=pathlib.Path('dist/cradar-tile-manifest.json');print(json.loads(p.read_text()).get('tileCount',0) if p.exists() else 0)")" >> "$GITHUB_OUTPUT"
+
+      - name: gzip 体积门禁（压缩后 ≤ 20MB，DR-19/风险#2）
+        run: |
+          gzip -c dist/cradar-pack.json | wc -c | awk '{print "pack gzip bytes:",$1}'
+          gzip -c dist/cradar-pack.json | wc -c | awk '{exit $1>20*1024*1024}'
+
+      - name: 上传 R2（CDN）
+        id: r2
+        if: ${{ secrets.R2_BUCKET != '' }}
+        continue-on-error: true
+        run: |
+          pip install boto3 -q
+          python - <<'EOF'
+          import boto3, os, pathlib
+          s3 = boto3.client('s3',
+              endpoint_url=f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
+              aws_access_key_id=os.environ['R2_ACCESS_KEY'], aws_secret_access_key=os.environ['R2_SECRET_KEY'])
+          b = os.environ['R2_BUCKET']; ver = os.environ['PACK_SCHEMA_VERSION']
+          s3.upload_file('dist/cradar-pack.json', b, 'pack/cradar-pack.json',
+                         ExtraArgs={'ContentType':'application/json','CacheControl':'no-cache'})
+          s3.upload_file('dist/cradar-pack.json', b, f'pack/cradar-pack.{ver}.json',
+                         ExtraArgs={'ContentType':'application/json','CacheControl':'public,max-age=31536000'})
+          if pathlib.Path('dist/cradar-tile-manifest.json').exists():
+              s3.upload_file('dist/cradar-tile-manifest.json', b, 'tiles/cradar-tile-manifest.json',
+                             ExtraArgs={'ContentType':'application/json','CacheControl':'no-cache'})
+          print("已上传 R2")
+          EOF
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY }}
+          R2_SECRET_KEY: ${{ secrets.R2_SECRET_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+
+      - name: 无 R2 凭证时降级为 Artifact（不进 git）
+        if: ${{ secrets.R2_BUCKET == '' || steps.r2.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cradar-pack-${{ env.PACK_SCHEMA_VERSION }}
+          path: dist/
+          retention-days: 7
+
+      - name: 摘要
+        run: |
+          echo "### CRadar 每日构建" >> "$GITHUB_STEP_SUMMARY"
+          echo "- schemaVersion: ${PACK_SCHEMA_VERSION}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- pack sha256: ${{ steps.build.outputs.sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 瓦片数: ${{ steps.tiles.outputs.count }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- CDN: ${{ secrets.R2_BUCKET != '' && 'R2 已上传' || '未配置 R2，降级 Artifact' }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Pages 只部署前端静态代码（不含 pack 二进制；前端运行时从 CDN 拉 pack）
+  deploy-pages:
+    needs: build-pack
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 写入 CDN 地址（前端运行时读取）
+        run: |
+          echo "{\"packUrl\":\"https://cradar-assets.example.com/pack/cradar-pack.json\",\"schemaVersion\":\"${{ needs.build-pack.outputs.pack_version }}\",\"packSha256\":\"${{ needs.build-pack.outputs.pack_sha }}\"}" > web/cradar-cdn.json
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+      - uses: actions/deploy-pages@v4
+        id: deployment

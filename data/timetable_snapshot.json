@@ -1,0 +1,28 @@
+{
+ "source": "snapshot",
+ "generatedAt": null,
+ "basis": "src/data/trains.py 中已逐趟核实的标杆车次（公开运行图近似，非 12306 实时导出）",
+ "note": "本快照只登记已核实车次的最短乘车时长。济南站/沈阳北/杭州东仍为估算，见 ESTIMATED_STATIONS。抓取器能连通 12306 时会以抓取结果覆盖。",
+ "updated": {
+  "BJP-TJP": [{"trainNo": "C2001", "start": "06:10", "arrive": "06:40", "duration": "00:30"}],
+  "BJP-TIP": [{"trainNo": "C2021", "start": "08:33", "arrive": "09:03", "duration": "00:30"}],
+  "BJP-TXS": [{"trainNo": "G5", "start": "07:00", "arrive": "08:31", "duration": "01:31"}],
+  "BJP-NJH": [{"trainNo": "G3", "start": "07:40", "arrive": "11:48", "duration": "04:08"}],
+  "BJP-SHH": [{"trainNo": "G3", "start": "07:40", "arrive": "12:53", "duration": "05:13"}],
+  "BJP-AOH": [{"trainNo": "G33", "start": "11:00", "arrive": "14:22", "duration": "03:22"}],
+  "BJP-HFH": [{"trainNo": "G29", "start": "08:18", "arrive": "12:07", "duration": "03:49"}],
+  "BJP-WHN": [{"trainNo": "G65", "start": "08:00", "arrive": "12:35", "duration": "04:35"}],
+  "BJP-CSN": [{"trainNo": "G77", "start": "08:00", "arrive": "13:10", "duration": "05:10"}],
+  "BJP-GZN": [{"trainNo": "G381", "start": "09:25", "arrive": "16:42", "duration": "07:17"}],
+  "BJP-FZS": [{"trainNo": "G27", "start": "07:05", "arrive": "14:18", "duration": "07:13"}],
+  "BJP-XXP": [{"trainNo": "G157", "start": "07:25", "arrive": "09:35", "duration": "02:10"}],
+  "BJP-ZZF": [{"trainNo": "G65", "start": "08:00", "arrive": "10:18", "duration": "02:18"}],
+  "BJP-AYU": [{"trainNo": "G55", "start": "09:38", "arrive": "13:16", "duration": "03:38"}],
+  "BJP-CNZ": [{"trainNo": "G1", "start": "07:00", "arrive": "07:31", "duration": "00:31"}],
+  "BJP-DZD": [{"trainNo": "G1", "start": "07:00", "arrive": "07:56", "duration": "00:56"}],
+  "BJP-BBU": [{"trainNo": "G3", "start": "07:40", "arrive": "10:51", "duration": "03:11"}],
+  "BJP-SZU": [{"trainNo": "G5", "start": "07:00", "arrive": "11:23", "duration": "04:23"}],
+  "BJP-TYV": [{"trainNo": "G601", "start": "07:35", "arrive": "10:25", "duration": "02:50"}],
+  "BJP-EAY": [{"trainNo": "G665", "start": "07:17", "arrive": "11:20", "duration": "04:03"}]
+ }
+}
