@@ -45,5 +45,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+<<<<<<< HEAD
 
 .gh_token
+=======
+>>>>>>> origin/main
