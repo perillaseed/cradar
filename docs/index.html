@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高铁雷达 CRadar</title>
+<style>
+  :root{--green:#0F3D2E;--green2:#3E8E4E;--bg:#EEF4EE;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--green);color:#111;
+    display:flex;justify-content:center;padding:16px}
+  .phone{width:390px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  .top{background:var(--green);color:#fff;padding:14px 16px}
+  .top h1{margin:0;font-size:17px;letter-spacing:1px}
+  .top .row{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .seg{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:14px;overflow:hidden}
+  .seg button{background:transparent;color:#fff;border:0;padding:4px 10px;font-size:12px;cursor:pointer}
+  .seg button.on{background:var(--green2)}
+  select,input[type=date]{font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff}
+  select option{color:#111}
+  .mapwrap{position:relative;background:var(--bg)}
+  canvas{display:block;width:100%}
+  .badge{position:absolute;top:8px;left:8px;background:rgba(15,61,46,.85);color:#fff;font-size:10px;padding:2px 6px;border-radius:8px}
+  .summary{position:absolute;bottom:8px;left:8px;right:8px;background:rgba(255,255,255,.92);border-radius:8px;
+    font-size:12px;padding:6px 8px;color:#0F3D2E}
+  .ctrl{padding:10px 14px}
+  .ctrl label{font-size:12px;color:#333}
+  .ctrl input[type=range]{width:100%}
+  .legend{display:flex;gap:4px;flex-wrap:wrap;padding:0 14px 12px}
+  .legend span{font-size:10px;padding:1px 5px;border-radius:4px;color:#111}
+  .tip{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#0F3D2E;color:#fff;
+    padding:10px 14px;border-radius:10px;font-size:13px;display:none;max-width:340px}
+  .tip button{margin-left:8px;background:#E8D321;border:0;border-radius:6px;padding:3px 8px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="top">
+    <h1>🚄 高铁雷达 CRadar</h1>
+    <div class="row">
+      <span>模式</span>
+      <span class="seg" id="modeSeg">
+        <button id="mode-fastest" data-mode="FASTEST_ARRIVAL" class="on">最快到达</button>
+        <button id="mode-shortest" data-mode="SHORTEST_TRIP">最短行程</button>
+      </span>
+      <select id="rangeSel">
+        <option value="0-1">1h</option><option value="0-2" selected>1–2h</option>
+        <option value="0-3">1–3h</option><option value="0-4">1–4h</option>
+        <option value="0-5">1–6h</option><option value="0-5">1–8h</option>
+      </select>
+      <input type="date" id="dateSel">
+    </div>
+  </div>
+  <div class="mapwrap">
+    <canvas id="map" width="390" height="360"></canvas>
+    <div class="badge">📴 离线 · 雷达圈模式</div>
+    <div class="summary" id="summary">当前筛选：1–2 小时，共 0 个可达高铁站</div>
+  </div>
+  <div class="ctrl">
+    <label>时长区间：<span id="rangeText">1–2 小时</span></label>
+    <input type="range" id="rangeSlider" data-testid="range-max" min="1" max="8" data-testid="range-max" value="2">
+  </div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<div class="tip" id="sw-tip">检测到数据新版本，点击刷新加载最新离线数据包
+  <button id="sw-now">立即刷新</button><button id="sw-later">稍后</button></div>
+<div class="tip" id="cache-tip">浏览器已清除本地离线数据包，正在重新下载…</div>
+<div class="tip" id="sw-stale-tip">正在使用离线缓存，数据更新中…</div>
+<div class="tip" id="mem-tip" style="background:#8a2f2f">设备内存不足，请尝试清理缓存</div>
+<div id="detail" style="display:none"></div>
+
+<script src="js/cradar_config.js"></script>
+<script src="js/radarring.js"></script>
+<script src="js/mock_adapter.js"></script>
+<script>window.CRadarDataVersion={schema:"1.6.9",source:"12306标杆车次计划时刻",stations:25,generatedAt:"2026-12-16"};</script>
+<script>
+// 真实数据（TASK-A01~A03：WGS84真实坐标 + 12306标杆车次最短乘车时长；来源 web/data/cradar-stations.json）
+var ORIGIN={"stationId": "BJP", "cityId": "beijing", "city": "北京", "station": "北京南站", "lng": 116.385126, "lat": 39.871153};
+var STATIONS=[{"stationId": "TJP", "cityId": "tianjin", "city": "天津", "station": "天津西站", "lng": 117.008, "lat": 39.154, "duration_min": 30}, {"stationId": "TJN", "cityId": "tianjin", "city": "天津", "station": "天津南站", "lng": 116.934, "lat": 39.128, "duration_min": 31}, {"stationId": "CZX", "cityId": "cangzhou", "city": "沧州", "station": "沧州西站", "lng": 116.83, "lat": 38.3, "duration_min": 48}, {"stationId": "DZH", "cityId": "dezhou", "city": "德州", "station": "德州东站", "lng": 116.35, "lat": 37.45, "duration_min": 75}, {"stationId": "JNK", "cityId": "jinan", "city": "济南", "station": "济南西站", "lng": 116.8859, "lat": 36.6691, "duration_min": 82}, {"stationId": "JNG", "cityId": "jinan", "city": "济南", "station": "济南站", "lng": 116.997, "lat": 36.667, "duration_min": 105}, {"stationId": "TAW", "cityId": "tai_an", "city": "泰安", "station": "泰安站", "lng": 117.13, "lat": 36.19, "duration_min": 130}, {"stationId": "QFH", "cityId": "qufu", "city": "曲阜", "station": "曲阜东站", "lng": 116.99, "lat": 35.57, "duration_min": 124}, {"stationId": "XFN", "cityId": "xuzhou", "city": "徐州", "station": "徐州东站", "lng": 117.34, "lat": 34.29, "duration_min": 142}, {"stationId": "BBN", "cityId": "bengbu", "city": "蚌埠", "station": "蚌埠南站", "lng": 117.39, "lat": 32.92, "duration_min": 177}, {"stationId": "NKH", "cityId": "nanjing", "city": "南京", "station": "南京南站", "lng": 118.7982, "lat": 31.9687, "duration_min": 194}, {"stationId": "SZH", "cityId": "suzhou", "city": "苏州", "station": "苏州北站", "lng": 120.6, "lat": 31.39, "duration_min": 248}, {"stationId": "AOH", "cityId": "shanghai", "city": "上海", "station": "上海虹桥站", "lng": 121.3207, "lat": 31.1941, "duration_min": 248}, {"stationId": "SHH", "cityId": "shanghai", "city": "上海", "station": "上海站", "lng": 121.455, "lat": 31.25, "duration_min": 273}, {"stationId": "ENH", "cityId": "hefei", "city": "合肥", "station": "合肥南站", "lng": 117.28, "lat": 31.8, "duration_min": 229}, {"stationId": "HGH", "cityId": "hangzhou", "city": "杭州", "station": "杭州东站", "lng": 120.21, "lat": 30.29, "duration_min": 337}, {"stationId": "SJP", "cityId": "shijiazhuang", "city": "石家庄", "station": "石家庄站", "lng": 114.48, "lat": 38.03, "duration_min": 60}, {"stationId": "ZZD", "cityId": "zhengzhou", "city": "郑州", "station": "郑州东站", "lng": 113.77, "lat": 34.75, "duration_min": 138}, {"stationId": "WHN", "cityId": "wuhan", "city": "武汉", "station": "武汉站", "lng": 114.42, "lat": 30.6, "duration_min": 235}, {"stationId": "CSQ", "cityId": "changsha", "city": "长沙", "station": "长沙南站", "lng": 113.05, "lat": 28.15, "duration_min": 310}, {"stationId": "GZQ", "cityId": "guangzhou", "city": "广州", "station": "广州南站", "lng": 113.27, "lat": 22.99, "duration_min": 437}, {"stationId": "XAY", "cityId": "xian", "city": "西安", "station": "西安北站", "lng": 108.94, "lat": 34.38, "duration_min": 275}, {"stationId": "TAP", "cityId": "taiyuan", "city": "太原", "station": "太原南站", "lng": 112.63, "lat": 37.76, "duration_min": 147}, {"stationId": "SYB", "cityId": "shenyang", "city": "沈阳", "station": "沈阳北站", "lng": 123.43, "lat": 41.82, "duration_min": 300}, {"stationId": "FZS", "cityId": "fuzhou", "city": "福州", "station": "福州站", "lng": 119.33, "lat": 26.12, "duration_min": 433}];
+var state={mode:'FASTEST_ARRIVAL',maxBucket:1,expanded:{}};
+var RR=window.CRadarRadarRing;
+
+// ---- LOD (DR-24) + 内存降级 (DR-21) ----
+var LOD={lodLevel:function(z){return z<11?'CLUSTER':(z<13?'CANVAS':'FULL');},
+  visibleMarkerCount:function(t,z){var lv=this.lodLevel(z);
+    return lv==='CLUSTER'?Math.max(1,Math.round(Math.pow(t,0.6))):(lv==='CANVAS'?Math.round(t*0.6):t);}};
+window.CRadarLOD=LOD;
+function checkMem(n){
+  var est=n*4096;
+  if(est>=160*1048576)return'HARD';
+  if(est>=64*1048576)return'SOFT';
+  return'OK';
+}
+
+function waitMin(){var d=new Date();return (60-d.getMinutes())%60;} // 到下一整点
+function effDuration(s){
+  var ride=s.duration_min;
+  return state.mode==='FASTEST_ARRIVAL'? waitMin()+ride : ride;
+}
+function render(){
+  var list=STATIONS.map(function(s){return {cityId:s.cityId,city:s.city,station:s.station,lng:s.lng,lat:s.lat,duration_min:effDuration(s),stationId:s.stationId};});
+  var visible=list.filter(function(s){var b=RR.bucketOf(s.duration_min);return b!==null&&b<=state.maxBucket;});
+  var clusters=RR.cluster(visible);
+  var stationCount=clusters.reduce(function(a,c){return a+c.count;},0);
+  // 内存降级：超硬阈值显空态，不渲染等时面（DR-21）
+  var lv=checkMem(stationCount);
+  var memTip=document.getElementById('mem-tip');
+  if(lv==='HARD'){ memTip.style.display='block';
+    document.getElementById('summary').textContent='设备内存不足，请尝试清理缓存'; return; }
+  memTip.style.display='none';
+  RR.draw(document.getElementById('map'),ORIGIN,visible,{expanded:state.expanded});
+  var modeText=state.mode==='FASTEST_ARRIVAL'?'最快到达':'最短行程';
+  document.getElementById('summary').textContent='当前筛选（'+modeText+'）：1–'+(state.maxBucket===0?1:[1,2,3,4,6,8][state.maxBucket])+' 小时，共 '+stationCount+' 个可达高铁站';
+}
+function buildLegend(){
+  var el=document.getElementById('legend');el.innerHTML='';
+  RR.BUCKET_LABEL.forEach(function(l,i){
+    var s=document.createElement('span');s.textContent=l;s.style.background=RR.BUCKET_COLOR[i];
+    if(i>=6)return;el.appendChild(s);
+  });
+}
+// 交互
+document.getElementById('modeSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
+  state.mode=b.dataset.mode;render();
+});
+document.getElementById('rangeSlider').addEventListener('input',function(e){
+  var h=+e.target.value;state.maxBucket=RR.bucketOf(h*60);
+  document.getElementById('rangeText').textContent='1–'+h+' 小时';render();
+});
+document.getElementById('map').addEventListener('click',function(e){
+  var rect=e.target.getBoundingClientRect();
+  var x=e.clientX-rect.left,y=e.clientY-rect.top;
+  var list=STATIONS.map(function(s){return {cityId:s.cityId,city:s.city,station:s.station,lng:s.lng,lat:s.lat,duration_min:effDuration(s)};});
+  var hit=RR.hitTest? RR.hitTest(document.getElementById('map'),ORIGIN,list,{expanded:state.expanded},x,y):null;
+  var d=document.getElementById('detail');
+  if(hit&&hit.kind==='city'){ state.expanded[hit.cityId]=!state.expanded[hit.cityId]; render();
+    d.style.display='block';
+    d.textContent=state.expanded[hit.cityId]?(hit.stations||[]).map(function(s){return s.station+' '+s.duration_min+'min';}).join(' | '):hit.city;
+    if(window.CRadarQueryDelay)window.CRadarQueryDelay(hit.cityId,60);
+  }else if(hit){ d.style.display='block'; d.textContent=hit.station+' '+hit.duration_min+'min';
+    if(window.CRadarQueryTicket)window.CRadarQueryTicket(hit.stationId); }
+});
+// 预售期禁选（DR-30）：仅允许今天起 15 天内
+(function(){
+  var d=document.getElementById('dateSel'),now=new Date();
+  var max=new Date(now.getTime()+14*864e5).toISOString().slice(0,10);
+  d.min=now.toISOString().slice(0,10);d.max=max;d.value=now.toISOString().slice(0,10);
+})();
+buildLegend();render();
+
+// ---- TASK-E00：BFF Mock 适配（无后端也能跑通；DR-12 余票仅手动、429 降级；DR-27 晚点 3h 窗口）----
+(function(){
+  var M=window.CRadarMock; if(!M) return;
+  var tip=document.getElementById('sw-tip'); // 复用提示条展示余票/降级信息
+  function toast(msg){
+    tip.textContent=msg; tip.style.display='block';
+    clearTimeout(toast._t); toast._t=setTimeout(function(){tip.style.display='none';},2600);
+  }
+  // 统一网关：mock 开则走 mock，否则走真实 fetch
+  function gateway(path,params){
+    if(M.enabled) return M.fetch(path,params);
+    return fetch(path+'?'+new URLSearchParams(params||{})).then(function(r){return r.json();});
+  }
+  // 余票：仅用户手动点“查余票”触发，不轮询（DR-12）
+  window.CRadarQueryTicket=function(stationId){
+    var date=document.getElementById('dateSel').value;
+    return gateway('/cradar/ticket',{stationId:stationId,date:date}).then(function(res){
+      if(res.code===429){ toast('查询太频繁，请稍后再试'); return; }         // 限流降级
+      if(res.code===503){ toast('余票服务暂不可用'); return; }               // 上游失败降级
+      if(res.code===400){ toast('超出预售期，无法查询'); return; }
+      if(res.code===200){ toast(stationId+'：'+res.data.note); }
+    });
+  };
+  // 晚点：3h 内查实时，>3h 标注推算，超时/403/429 降级计划时刻（不阻塞）——此处仅提示，不阻断圈层
+  window.CRadarQueryDelay=function(stationId,depInMin){
+    return gateway('/cradar/timetable',{stationId:stationId,depInMin:depInMin,date:document.getElementById('dateSel').value})
+      .then(function(res){
+        if(res.code!==200||!res.data) return;                    // 任何异常静默降级回计划时刻
+        var d=res.data.delay;
+        if(d&&d.delayMin!=null){ toast(stationId+(d.approximated?' 晚点(前站推算参考) ':' 晚点 ')+d.delayMin+'min'); }
+      })['catch'](function(){ /* 绝不阻塞圈层计算 */ });
+  };
+  // 演示：点击地图除展开外，附带查询该城市代表站余票（手动触发语义）
+  document.getElementById('map').addEventListener('dblclick',function(){
+    var multi=window.CRadarMock; // 双击代表“手动查余票”示例
+    var id=(STATIONS[0]||{}).stationId; if(id) window.CRadarQueryTicket(id);
+  });
+  // 暴露故障注入便于演示/测试
+  window.CRadarFault=function(kind,code){ M.setFault(kind,code); };
+})();
+
+// ---- SW 注册 + 更新提示（DR-28：可选刷新，不强制 skipWaiting）----
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').then(function(reg){
+    function showStale(){var s=document.getElementById('sw-stale-tip');
+      s.textContent='数据已更新，请刷新本标签页加载最新离线包';s.style.display='block';}
+    window.CRadarShowStale=showStale;
+    // 新打开/未受控的标签页：主动向 SW 取“待提示”标记（DR-28 多 Tab）
+    try{reg.active&&reg.active.postMessage({type:'QUERY_PENDING'});}catch(e){}
+    // BroadcastChannel 兜底：matchAll 拿不到未受控页面
+    try{var bc=new BroadcastChannel('cradar-sw');bc.onmessage=function(e){if(e.data&&e.data.type==='RELOAD_SOON')showStale();};}catch(e){}
+    function showTip(){if(reg.waiting){document.getElementById('sw-tip').style.display='block';}}
+    reg.addEventListener('updatefound',function(){
+      var nw=reg.installing;if(!nw)return;
+      nw.addEventListener('statechange',function(){if(nw.state==='installed'&&navigator.serviceWorker.controller)showTip();});
+    });
+    if(reg.waiting)showTip(); // 每次初始化 waiting 非空都重弹
+    document.getElementById('sw-now').onclick=function(){
+      if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+      document.getElementById('sw-tip').style.display='none';
+    };
+    document.getElementById('sw-later').onclick=function(){
+      // 稍后：只隐藏提示，不调用 skipWaiting、不强制刷新（T-NET-03）
+      document.getElementById('sw-tip').style.display='none';
+    };
+  });
+  // SW -> 页面消息：缓存清空提示(DR-26) / 多 Tab 需刷新(DR-28)
+  navigator.serviceWorker.addEventListener('message',function(ev){
+    var d=ev.data||{};
+    if(d.type==='CACHE_CLEARED'){
+      var c=document.getElementById('cache-tip');
+      c.style.display='block';
+      setTimeout(function(){c.style.display='none';},3000);
+    }else if(d.type==='RELOAD_SOON'||d.type==='PENDING_RELOAD_SOON'){
+      window.CRadarShowStale&&window.CRadarShowStale();
+    }
+  });
+}
+// 兼容自定义事件（测试可手动派发）
+window.addEventListener('sw-cache-cleared',function(){document.getElementById('cache-tip').style.display='block';setTimeout(function(){document.getElementById('cache-tip').style.display='none';},3000);});
+</script>
+</body>
+</html>

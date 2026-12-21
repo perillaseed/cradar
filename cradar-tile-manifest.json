@@ -1,0 +1,25 @@
+{
+  "bbox": {
+    "minLng": 105.11635234775743,
+    "minLat": 31.22250435135135,
+    "maxLng": 127.65389965224257,
+    "maxLat": 48.51980164864865
+  },
+  "zMin": 5,
+  "zMax": 9,
+  "requestedZMax": 9,
+  "urlTemplate": "tiles/{z}/{x}/{y}.png",
+  "perZoom": {
+    "5": 6,
+    "6": 15,
+    "7": 45,
+    "8": 153,
+    "9": 561
+  },
+  "tileCount": 780,
+  "estBytes": 14376960,
+  "avgTileBytes": 18432,
+  "budgetBytes": 20971520,
+  "overBudget": false,
+  "attribution": "&copy; OpenStreetMap contributors"
+}

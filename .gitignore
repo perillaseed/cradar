@@ -1,0 +1,49 @@
+# ---- 依赖 ----
+node_modules/
+.pytest_cache/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- Python 构建/分发 ----
+dist/
+build/
+*.egg-info/
+
+# ---- 环境与密钥（切勿提交）----
+.env
+.env.*
+*.pem
+*.key
+*secret*
+*token*
+credentials*.json
+
+# ---- 离线包/瓦片等构建产物（由 CI 生成并上传 CDN，不进 git）----
+# 说明：cradar-pack.json / cradar-tile-manifest.json 是源码级小清单，保留入库；
+# 但真正的二进制瓦片、gzip 包、下载的离线数据不入库（避免仓库膨胀）。
+*.png.tile
+tiles/
+*.mbtiles
+cradar-pack*.gz
+cradar-pack*.br
+timetable_live.json
+derived_rides.json
+
+# ---- 测试产物 ----
+test-results/
+playwright-report/
+coverage/
+*.log
+e_probe.js
+--out
+
+# ---- 编辑器/OS ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+.gh_token
