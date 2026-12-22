@@ -47,6 +47,81 @@
     });
   }
 
+  // ---- 标签避让布局 (修复标签叠字) ----
+  // 维护已放置标签矩形，画新标签时从多个候选锚点中选第一个不碰撞的位置；
+  // 全碰撞则沿径向推远。标签带半透明白底 + 引线，密集区也不压字。
+  function LabelPlacer(W, H, padBottom) {
+    this.rects = [];
+    this.W = W; this.H = H;
+    this.padBottom = padBottom || 0; // 底部摘要条预留，标签不进入
+  }
+  LabelPlacer.prototype.hit = function (r) {
+    for (var i = 0; i < this.rects.length; i++) {
+      var o = this.rects[i];
+      if (r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return true;
+    }
+    return false;
+  };
+  LabelPlacer.prototype.inBounds = function (r) {
+    return r.x >= 2 && r.x + r.w <= this.W - 2 && r.y >= 2 && r.y + r.h <= this.H - this.padBottom;
+  };
+  // 候选偏移：右、右上下、左、左上、下、上、右下、左下（相对锚点 px,py）
+  var LABEL_ANCHORS = [
+    { dx: 9, dy: -6, ax: 0, ay: 0.5 },    // 右中
+    { dx: 9, dy: -14, ax: 0, ay: 1 },     // 右上
+    { dx: 9, dy: 4, ax: 0, ay: 0 },       // 右下
+    { dx: -9, dy: -6, ax: 1, ay: 0.5 },   // 左中
+    { dx: -9, dy: -14, ax: 1, ay: 1 },    // 左上
+    { dx: -9, dy: 4, ax: 1, ay: 0 },      // 左下
+    { dx: 0, dy: -12, ax: 0.5, ay: 1 },   // 上中
+    { dx: 0, dy: 8, ax: 0.5, ay: 0 }      // 下中
+  ];
+  // 返回 {tx,ty,ax,ay} 文本绘制锚点；并登记矩形。px,py 为点坐标，radial 为从圆心向外的单位向量
+  LabelPlacer.prototype.place = function (px, py, text, ctx, radial) {
+    var w = (ctx.measureText ? ctx.measureText(text).width : text.length * 6) + 4;
+    var h = 13;
+    var best = null;
+    for (var i = 0; i < LABEL_ANCHORS.length; i++) {
+      var a = LABEL_ANCHORS[i];
+      var tx = px + a.dx, ty = py + a.dy;
+      var rx = tx - a.ax * w, ry = ty - a.ay * h; // 文本框左上
+      var rect = { x: rx, y: ry, w: w, h: h };
+      if (this.inBounds(rect) && !this.hit(rect)) { best = { tx: tx, ty: ty, ax: a.ax, ay: a.ay, rect: rect }; break; }
+    }
+    // 全碰撞：沿径向逐步推远找空位
+    if (!best && radial) {
+      for (var step = 1; step <= 8; step++) {
+        var ext = 14 * step;
+        var ex = px + radial.x * ext, ey = py + radial.y * ext;
+        var rect2 = { x: ex - w / 2, y: ey - h / 2, w: w, h: h };
+        if (this.inBounds(rect2) && !this.hit(rect2)) { best = { tx: ex, ty: ey, ax: 0.5, ay: 0.5, rect: rect2, leader: true }; break; }
+      }
+    }
+    if (!best) { // 兜底：右中，仍登记避免完全重叠
+      best = { tx: px + 9, ty: py - 6, ax: 0, ay: 0.5, rect: { x: px + 9, y: py - 12, w: w, h: h } };
+    }
+    this.rects.push(best.rect);
+    return best;
+  };
+
+  function drawLabel(ctx, placer, px, py, text, radial, badgeRec) {
+    var p = placer.place(px, py, text, ctx, radial);
+    // 引线：标签被推离锚点时才画，连接点到文本
+    if (p.leader) {
+      ctx.strokeStyle = 'rgba(80,80,80,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(p.tx, p.ty); ctx.stroke();
+    }
+    // 半透明白底，提升密集区可读性
+    var tx = p.tx - p.ax * (ctx.measureText(text).width), ty = p.ty - p.ay * 13;
+    ctx.font = 'bold 11px sans-serif';
+    var tw = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillRect(p.tx - p.ax * tw - 2, p.ty - p.ay * 13 - 1, tw + 4, 13);
+    ctx.fillStyle = '#111';
+    ctx.fillText(text, p.tx - p.ax * tw, p.ty);
+    if (badgeRec) drawDelayBadge(ctx, badgeRec, p.tx - p.ax * tw, p.ty + 12);
+  }
+
   function draw(canvas, origin, stations, opts) {
     opts = opts || {};
     var ctx = canvas.getContext('2d');
@@ -56,52 +131,43 @@
 
     var maxKm = 111 * 8 * 1.05; // 8h ≈ 888km 余量
     var scale = (Math.min(W, H) / 2 - 20) / maxKm;
+    var bottomPad = 46; // 底部摘要条预留，标签不压入
 
     // 6 档同心圆环（正圆，修复“圆圈未绘制”）
     for (var b = 0; b < BUCKET_MAX_MIN.length; b++) {
-      var r = ringRadiusPx(BUCKET_MAX_MIN[b]) * (scale * maxKm / ringRadiusPx(480));
+      var rr = ringRadiusPx(BUCKET_MAX_MIN[b]) * (Math.min(W, H) / 2 - 20) / ringRadiusPx(480);
       ctx.beginPath();
-      ctx.arc(cx, cy, ringRadiusPx(BUCKET_MAX_MIN[b]) * (Math.min(W, H) / 2 - 20) / ringRadiusPx(480), 0, Math.PI * 2);
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.strokeStyle = BUCKET_COLOR[b]; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = BUCKET_COLOR[b]; ctx.font = '11px sans-serif';
-      ctx.fillText(BUCKET_LABEL[b], cx + 4, cy - ringRadiusPx(BUCKET_MAX_MIN[b]) * (Math.min(W, H) / 2 - 20) / ringRadiusPx(480) - 3);
+      ctx.fillText(BUCKET_LABEL[b], cx + 4, cy - rr - 3);
     }
 
-    // 源站
-    var o = { x: cx, y: cy };
+    // 源站：只画圆心圆点（文字标签交给 DOM 层 drawLabels，避免重复叠字）
     ctx.fillStyle = '#0F3D2E'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillText(origin.station, cx + 8, cy + 4);
 
-    // 聚合 + 绘制
+    // 聚合 + 绘制（canvas 只画圆/点/虚线/晚点角标；文字标签全部由 DOM 层负责）
     var clusters = cluster(stations.filter(function (s) { return bucketOf(s.duration_min) !== null; }));
     clusters.forEach(function (c) {
       var pr = project(origin, c);
       var x = cx + pr.x * scale, y = cy + pr.y * scale;
       var b = bucketOf(c.duration_min);
       if (c.kind === 'city' && opts.expanded && opts.expanded[c.cityId]) {
-        // 星状展开：中心连虚线到各子站
-        c.children.forEach(function (child, i) {
+        // 星状展开：中心连虚线到各子站，子站画小圆点（标签由 DOM 层画）
+        c.children.forEach(function (child) {
           var cp = project(origin, child);
           var cx2 = cx + cp.x * scale, cy2 = cy + cp.y * scale;
           ctx.strokeStyle = '#999'; ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx2, cy2); ctx.stroke(); ctx.setLineDash([]);
           ctx.fillStyle = BUCKET_COLOR[bucketOf(child.duration_min) || 0];
           ctx.beginPath(); ctx.arc(cx2, cy2, 3, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#333'; ctx.font = '10px sans-serif';
-          var cl = child.station + ' ' + (child.duration_min / 60).toFixed(1) + 'h';
-          ctx.fillText(cl, cx2 + 5, cy2 + 3);
-          drawDelayBadge(ctx, child, cx2 + 5, cy2 + 3 + 11);
+          drawDelayBadge(ctx, child, cx2 + 5, cy2 + 8);
         });
       }
-      // 城市/单站主标记
+      // 城市/单站主标记：圆点 + 晚点角标（角标画在点下方固定偏移，不依赖标签位置）
       ctx.fillStyle = BUCKET_COLOR[b || 0];
       ctx.beginPath(); ctx.arc(x, y, c.kind === 'city' ? 7 : 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.font = 'bold 11px sans-serif';
-      var label = c.kind === 'city'
-        ? c.city + ' ' + (c.duration_min / 60).toFixed(1) + 'h (' + c.count + ')'
-        : c.station + ' ' + (c.duration_min / 60).toFixed(1) + 'h';
-      ctx.fillText(label, x + 9, y - 6);
-      drawDelayBadge(ctx, c, x + 9, y - 6 + 12);
+      drawDelayBadge(ctx, c, x + 9, y + 10);
     });
   }
 

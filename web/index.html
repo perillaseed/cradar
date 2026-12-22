@@ -2,235 +2,889 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>高铁雷达 CRadar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>高铁雷达 CRadar · 打开，看看你能跑多远</title>
 <style>
-  :root{--green:#0F3D2E;--green2:#3E8E4E;--bg:#EEF4EE;}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--green);color:#111;
-    display:flex;justify-content:center;padding:16px}
-  .phone{width:390px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-  .top{background:var(--green);color:#fff;padding:14px 16px}
-  .top h1{margin:0;font-size:17px;letter-spacing:1px}
-  .top .row{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .seg{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:14px;overflow:hidden}
-  .seg button{background:transparent;color:#fff;border:0;padding:4px 10px;font-size:12px;cursor:pointer}
-  .seg button.on{background:var(--green2)}
-  select,input[type=date]{font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff}
+  :root{
+    --green:#0F3D2E; --green2:#3E8E4E; --green3:#6FB04A;
+    --bg:#EEF4EE; --ink:#0F3D2E; --muted:#6B7B72; --line:#E2EAE3;
+    --sun:#F2C200; --card:#ffffff; --danger:#C0392B; --wait:#D9822B;
+    --grad:linear-gradient(90deg,#1B5E3A,#3E8E4E,#6FB04A,#9CC63A,#C7D22E,#E8D321);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#0B2C20;color:#111;display:flex;justify-content:center;padding:16px;min-height:100vh}
+  .phone{width:390px;max-width:100%;background:var(--bg);border-radius:26px;overflow:hidden;
+    box-shadow:0 12px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;position:relative;height:800px}
+
+  /* ===== 顶栏 ===== */
+  .top{background:linear-gradient(160deg,#0F3D2E,#12513A);color:#fff;padding:12px 14px 10px}
+  .brand{display:flex;align-items:center;gap:8px}
+  .logo{width:26px;height:26px;border-radius:7px;background:var(--grad);
+    display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .brand h1{margin:0;font-size:16px;letter-spacing:.5px;font-weight:700}
+  .brand .ver{font-size:9px;opacity:.6;margin-left:auto;letter-spacing:.5px}
+  .slogan{margin:6px 0 0 34px;font-size:10.5px;color:#BFE6C9;letter-spacing:1.5px}
+  .selector{margin-top:10px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px;cursor:pointer}
+  .selector .pin{font-size:12px}
+  .selector .cityname{font-size:14px;font-weight:600}
+  .selector .stationname{font-size:10px;color:#BFE6C9}
+  .selector .caret{margin-left:auto;font-size:10px;opacity:.7}
+  .optbar{margin-top:8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+  .seg{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:12px;overflow:hidden}
+  .seg button{background:transparent;color:#fff;border:0;padding:4px 9px;font-size:11px;cursor:pointer;white-space:nowrap}
+  .seg button.on{background:var(--green2);font-weight:600}
+  .seg button.dis{opacity:.35;cursor:not-allowed}
+  .chip{font-size:10px;padding:3px 7px;border-radius:9px;border:1px solid rgba(255,255,255,.3);
+    color:#fff;background:transparent;cursor:pointer;white-space:nowrap}
+  .chip.on{background:rgba(255,255,255,.9);color:var(--green)}
+  .chip.dis{opacity:.35;cursor:not-allowed}
+  select,input[type=date],input[type=time]{font-size:11px;padding:3px 5px;border-radius:6px;
+    border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.15);color:#fff}
   select option{color:#111}
-  .mapwrap{position:relative;background:var(--bg)}
-  canvas{display:block;width:100%}
-  .badge{position:absolute;top:8px;left:8px;background:rgba(15,61,46,.85);color:#fff;font-size:10px;padding:2px 6px;border-radius:8px}
-  .summary{position:absolute;bottom:8px;left:8px;right:8px;background:rgba(255,255,255,.92);border-radius:8px;
-    font-size:12px;padding:6px 8px;color:#0F3D2E}
-  .ctrl{padding:10px 14px}
-  .ctrl label{font-size:12px;color:#333}
-  .ctrl input[type=range]{width:100%}
-  .legend{display:flex;gap:4px;flex-wrap:wrap;padding:0 14px 12px}
-  .legend span{font-size:10px;padding:1px 5px;border-radius:4px;color:#111}
-  .tip{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#0F3D2E;color:#fff;
-    padding:10px 14px;border-radius:10px;font-size:13px;display:none;max-width:340px}
-  .tip button{margin-left:8px;background:#E8D321;border:0;border-radius:6px;padding:3px 8px;cursor:pointer}
+  .iconbtn{margin-left:auto;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+    color:#fff;border-radius:8px;width:26px;height:24px;font-size:12px;cursor:pointer;line-height:1}
+  .iconbtn.spin{animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .searchwrap{position:relative;display:none;margin-top:8px}
+  .searchwrap input{width:100%;padding:7px 9px;border-radius:8px;border:0;font-size:12px;background:#fff;color:#111}
+  .suggest{position:absolute;left:0;right:0;top:32px;background:#fff;border-radius:8px;overflow:hidden;
+    box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:30;max-height:190px;overflow-y:auto;display:none}
+  .suggest .row{padding:7px 10px;font-size:12px;color:#111;cursor:pointer;border-bottom:1px solid #F0F0F0}
+  .suggest .row:hover{background:#F2F8F2}
+  .suggest .row .sub{font-size:10px;color:var(--muted)}
+  .suggest .grp{font-size:9px;color:var(--muted);padding:5px 10px;background:#F7FAF7;letter-spacing:1px}
+
+  /* ===== 地图区 ===== */
+  .mapwrap{position:relative;background:var(--bg);height:340px;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  .badge{position:absolute;top:8px;left:8px;background:rgba(15,61,46,.86);color:#fff;font-size:9.5px;
+    padding:3px 7px;border-radius:8px;letter-spacing:.5px}
+  .viewtag{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.92);color:var(--ink);
+    font-size:9.5px;padding:3px 7px;border-radius:8px;border:1px solid var(--line)}
+  .disclaimer{position:absolute;left:8px;bottom:8px;font-size:8.5px;color:#8A998F;
+    background:rgba(255,255,255,.7);padding:2px 5px;border-radius:5px;max-width:62%;line-height:1.35}
+  .summary{position:absolute;bottom:8px;right:8px;left:auto;max-width:40%;background:rgba(255,255,255,.95);
+    border:1px solid var(--line);border-radius:8px;font-size:10.5px;padding:5px 7px;color:var(--ink);
+    text-align:right;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .datatime{position:absolute;top:26px;left:8px;font-size:8.5px;color:#8A998F;
+    background:rgba(255,255,255,.7);padding:2px 5px;border-radius:5px}
+
+  /* ===== 条件栏 ===== */
+  .ctrl{padding:10px 14px 4px;background:#fff}
+  .ctrl .lab{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline}
+  .ctrl .lab b{color:var(--ink);font-size:13px}
+  .dual{position:relative;height:22px;margin:6px 0 2px}
+  .dual .track{position:absolute;top:9px;left:0;right:0;height:4px;background:#E4EAE4;border-radius:2px}
+  .dual .fill{position:absolute;top:9px;height:4px;background:var(--grad);border-radius:2px}
+  .dual input[type=range]{position:absolute;left:0;top:0;width:100%;height:22px;margin:0;background:transparent;
+    -webkit-appearance:none;appearance:none;pointer-events:none}
+  .dual input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:#fff;border:2px solid var(--green2);box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:pointer;pointer-events:auto}
+  .swrow{display:flex;align-items:center;gap:7px;padding:7px 0 2px;font-size:11px;color:#333;
+    border-top:1px solid var(--line);margin-top:6px}
+  .sw{position:relative;width:34px;height:18px;border-radius:9px;background:#D5DED6;cursor:pointer;transition:.2s;flex:0 0 auto}
+  .sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;
+    transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+  .sw.on{background:var(--green2)}
+  .sw.on i{left:18px}
+  .swrow .hint{font-size:9px;color:#9AA8A0;margin-left:auto}
+
+  /* ===== 图例色带 ===== */
+  .legend{padding:8px 14px 10px;background:#fff}
+  .legend .bar{height:9px;border-radius:5px;background:var(--grad)}
+  .legend .ticks{display:flex;justify-content:space-between;margin-top:3px;font-size:9px;color:var(--muted)}
+
+  /* ===== 底部标签栏 ===== */
+  .tabbar{display:flex;background:#fff;border-top:1px solid var(--line);padding:5px 0 6px}
+  .tabbar button{flex:1;background:transparent;border:0;font-size:9.5px;color:#8A998F;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 0}
+  .tabbar button .ic{font-size:15px;line-height:1}
+  .tabbar button.on{color:var(--green);font-weight:600}
+
+  /* ===== 详情卡 ===== */
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;
+    box-shadow:0 -6px 24px rgba(0,0,0,.2);transform:translateY(102%);transition:.28s cubic-bezier(.3,.8,.3,1);
+    z-index:40;max-height:70%;display:flex;flex-direction:column}
+  .sheet.up{transform:translateY(0)}
+  .sheet .grab{width:34px;height:4px;border-radius:2px;background:#DDE4DD;margin:7px auto 4px}
+  .sheet .head{padding:2px 14px 8px;border-bottom:1px solid var(--line)}
+  .sheet .head .n{font-size:15px;font-weight:700;color:var(--ink)}
+  .sheet .head .m{font-size:10px;color:#6B7B72;margin-top:2px}
+  .sheet .close{position:absolute;right:10px;top:8px;background:transparent;border:0;font-size:16px;color:#9AA8A0;cursor:pointer}
+  .sheet .body{overflow-y:auto;padding:8px 14px 14px}
+  .kv{display:flex;font-size:11px;padding:5px 0;border-bottom:1px dashed #EEF3EE}
+  .kv .k{color:#6B7B72;width:64px;flex:0 0 64px}
+  .kv .v{color:#111;flex:1}
+  .tagline{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+  .tg{font-size:9px;padding:2px 6px;border-radius:4px;background:#EAF6EC;color:var(--green)}
+  .tg.wait{background:#FDF3E3;color:var(--wait)}
+  .tg.delay{background:#FBE9E7;color:var(--danger)}
+  .tg.mute{background:#F0F0F0;color:#888}
+  .trainrow{font-size:10.5px;padding:6px 0;border-bottom:1px solid #F2F5F2;display:flex;gap:6px;align-items:center}
+  .trainrow .no{font-weight:700;color:var(--ink);width:52px;flex:0 0 52px}
+  .trainrow .tm{color:#6B7B72}
+  .trainrow .gate{margin-left:auto;font-size:9px;color:var(--green);background:#EAF6EC;padding:1px 5px;border-radius:3px}
+  .ticketbox{margin-top:8px;padding:7px 9px;border-radius:8px;background:#F7FAF7;font-size:10.5px;color:#333;
+    display:flex;align-items:center;gap:6px}
+  .ticketbox b{color:var(--ink)}
+  .ticketbtn{margin-left:auto;background:var(--green);color:#fff;border:0;border-radius:6px;padding:4px 9px;font-size:10px;cursor:pointer}
+
+  /* ===== 页面面板（行程/设置/关于）===== */
+  .page{position:absolute;left:0;right:0;top:0;bottom:0;background:var(--bg);z-index:45;
+    display:none;flex-direction:column;overflow:hidden}
+  .page.up{display:flex}
+  .page .ph{background:linear-gradient(160deg,#0F3D2E,#12513A);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px}
+  .page .ph .back{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;
+    border-radius:7px;width:26px;height:24px;font-size:12px;cursor:pointer;line-height:1}
+  .page .ph h3{margin:0;font-size:14px;font-weight:600}
+  .page .pb{flex:1;overflow-y:auto;padding:12px 14px 20px}
+  .card{background:#fff;border-radius:11px;padding:11px 12px;margin-bottom:10px;border:1px solid var(--line)}
+  .card h4{margin:0 0 7px;font-size:12px;color:var(--ink);display:flex;align-items:center;gap:5px}
+  .rowline{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed #EEF3EE;font-size:11px}
+  .rowline:last-child{border-bottom:0}
+  .rowline .rl-k{color:#333;flex:1}
+  .rowline .rl-v{color:#6B7B72;font-size:10px}
+  .setgroup{background:#fff;border-radius:11px;margin-bottom:10px;border:1px solid var(--line);overflow:hidden}
+  .setgroup .sg-t{font-size:10px;color:#6B7B72;padding:8px 12px 4px;letter-spacing:.5px}
+  .segfull{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0}
+  .segfull button{flex:1;background:#fff;color:#333;border:0;padding:7px 4px;font-size:11px;cursor:pointer}
+  .segfull button.on{background:var(--green2);color:#fff;font-weight:600}
+  .segfull button.dis{opacity:.4;cursor:not-allowed}
+  .empty{text-align:center;color:#8A998F;font-size:11px;padding:30px 14px}
+  .empty .big{font-size:34px;margin-bottom:8px}
+  .empty button{margin-top:12px;background:var(--green2);color:#fff;border:0;border-radius:8px;padding:7px 16px;font-size:11px;cursor:pointer}
+  .tripcard{background:#fff;border-radius:10px;border:1px solid var(--line);padding:10px 12px;margin-bottom:8px}
+  .tripcard .tn{font-weight:700;font-size:13px;color:var(--ink)}
+  .tripcard .tm{font-size:10px;color:#6B7B72;margin-top:3px}
+  .aboutlogo{width:52px;height:52px;border-radius:13px;background:var(--grad);margin:0 auto 10px;
+    display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+  .aboutname{text-align:center;font-size:16px;font-weight:700;color:var(--ink)}
+  .aboutslogan{text-align:center;font-size:10.5px;color:#6B7B72;margin:4px 0 14px;letter-spacing:1px}
+  .kvlist .kv .k{width:76px;flex:0 0 76px}
+
+  /* ===== 提示条 ===== */
+  .tip{position:absolute;left:10px;right:10px;bottom:64px;background:#0F3D2E;color:#fff;
+    padding:8px 11px;border-radius:9px;font-size:11px;display:none;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  .tip button{margin-left:6px;background:var(--sun);color:#111;border:0;border-radius:5px;padding:3px 8px;font-size:10px;cursor:pointer}
+  #cache-tip{bottom:auto;top:8px}
+  #mem-tip{background:var(--danger)}
+  .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:74px;background:rgba(15,61,46,.94);color:#fff;
+    padding:6px 12px;border-radius:14px;font-size:10.5px;display:none;z-index:60;white-space:nowrap;max-width:88%}
 </style>
 </head>
 <body>
 <div class="phone">
+
+  <!-- ===== P-01 首页 ===== -->
   <div class="top">
-    <h1>🚄 高铁雷达 CRadar</h1>
-    <div class="row">
-      <span>模式</span>
+    <div class="brand">
+      <div class="logo">🚄</div>
+      <h1>高铁雷达 CRadar</h1>
+      <span class="ver">v1.6.10 · L0</span>
+    </div>
+    <div class="slogan">打开，看看你能跑多远</div>
+
+    <div class="selector" id="selBtn">
+      <span class="pin">📍</span>
+      <span>
+        <span class="cityname" id="selCity">北京</span>
+        <span class="stationname" id="selStation">北京南站</span>
+      </span>
+      <span class="caret">▼</span>
+    </div>
+    <div class="searchwrap" id="searchWrap">
+      <input id="cityInput" type="text" placeholder="搜城市 / 拼音 / 首字母，如 bj、天津" autocomplete="off">
+      <div class="suggest" id="suggest"></div>
+    </div>
+
+    <div class="optbar">
+      <span class="seg" id="verSeg" title="版本（仅高铁版可用）">
+        <button id="ver-hsr" data-ver="HSR" class="on">高铁版</button>
+        <button id="ver-local" data-ver="LOCAL" class="dis" title="二期开放">普速</button>
+        <button id="ver-mix" data-ver="MIX" class="dis" title="二期开放">混合</button>
+      </span>
       <span class="seg" id="modeSeg">
         <button id="mode-fastest" data-mode="FASTEST_ARRIVAL" class="on">最快到达</button>
         <button id="mode-shortest" data-mode="SHORTEST_TRIP">最短行程</button>
       </span>
-      <select id="rangeSel">
-        <option value="0-1">1h</option><option value="0-2" selected>1–2h</option>
-        <option value="0-3">1–3h</option><option value="0-4">1–4h</option>
-        <option value="0-5">1–6h</option><option value="0-5">1–8h</option>
-      </select>
-      <input type="date" id="dateSel">
+      <span class="chip" id="locLine" title="直线距离（驾车/地铁二期）">直线</span>
+      <span class="chip dis" title="二期开放">驾车</span>
+      <input type="date" id="dateSel" title="出发日期">
+      <input type="time" id="timeSel" title="出发时刻">
+      <button class="iconbtn" id="refreshBtn" title="刷新">⟳</button>
     </div>
   </div>
+
   <div class="mapwrap">
-    <canvas id="map" width="390" height="360"></canvas>
-    <div class="badge">📴 离线 · 雷达圈模式</div>
+    <canvas id="map" width="390" height="340"></canvas>
+    <div class="badge" id="netBadge">📴 离线 · 雷达圈模式</div>
+    <div class="viewtag" id="viewTag">雷达圈</div>
+    <div class="datatime" id="dataTime"></div>
+    <div class="disclaimer">数据来自 12306 公开时刻，仅作参考 · 检票口以车站广播为准</div>
     <div class="summary" id="summary">当前筛选：1–2 小时，共 0 个可达高铁站</div>
   </div>
+
   <div class="ctrl">
-    <label>时长区间：<span id="rangeText">1–2 小时</span></label>
-    <input type="range" id="rangeSlider" data-testid="range-max" min="1" max="8" data-testid="range-max" value="2">
+    <div class="lab"><span>时长区间</span><b id="rangeText">1–8 小时</b></div>
+    <div class="dual">
+      <div class="track"></div>
+      <div class="fill" id="dualFill"></div>
+      <input type="range" id="rMin" min="1" max="12" value="1">
+      <input type="range" id="rMax" min="1" max="12" value="8">
+    </div>
+    <div class="swrow">
+      <div class="sw" id="ticketSw"><i></i></div>
+      <span>余票/检票口</span>
+      <span class="hint">开启后点站手动查</span>
+    </div>
+    <div class="swrow">
+      <div class="sw" id="multiSw"><i></i></div>
+      <span>多站城市叠加</span>
+      <span class="hint">关闭仅显代表站</span>
+    </div>
   </div>
-  <div class="legend" id="legend"></div>
+
+  <div class="legend">
+    <div class="bar"></div>
+    <div class="ticks"><span>1h</span><span>2h</span><span>3h</span><span>4h</span><span>6h</span><span>8h</span><span>12h+</span></div>
+  </div>
+
+  <div class="tabbar" id="tabbar">
+    <button class="on" data-tab="map"><span class="ic">📡</span>地图</button>
+    <button data-tab="trip"><span class="ic">🧳</span>行程</button>
+    <button data-tab="settings"><span class="ic">⚙️</span>设置</button>
+    <button data-tab="about"><span class="ic">ℹ️</span>关于</button>
+  </div>
+
+  <!-- 车站详情卡 -->
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <button class="close" id="sheetClose">✕</button>
+    <div class="head">
+      <div class="n" id="shName">—</div>
+      <div class="m" id="shMeta">—</div>
+    </div>
+    <div class="body" id="shBody"></div>
+  </div>
+
+  <!-- ===== P-04 行程页 ===== -->
+  <div class="page" id="page-trip">
+    <div class="ph"><button class="back" data-back>‹</button><h3>行程</h3></div>
+    <div class="pb">
+      <div class="segfull" id="tripTab" style="margin-bottom:10px">
+        <button class="on" data-tt="cur">当前行程</button>
+        <button data-tt="his">历史行程</button>
+      </div>
+      <div id="tripSummary" style="font-size:10px;color:#6B7B72;margin-bottom:8px"></div>
+      <div id="tripCurList"></div>
+      <div id="tripHisList" style="display:none"></div>
+      <div style="text-align:right;margin-top:8px">
+        <button id="tripClear" style="font-size:10px;background:#fff;color:#B44444;border:1px solid #E4C4C4;border-radius:5px;padding:3px 10px;cursor:pointer">清空当前列表</button>
+      </div>
+      <div class="empty" id="tripEmpty" style="display:none">
+        <div class="big">🧳</div>
+        <div>还没有行程</div>
+        <div style="font-size:9.5px;margin-top:5px">在雷达圈点车站 → 详情卡可“加入行程”</div>
+        <button data-gologin>去登录（占位）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== P-05 设置页 ===== -->
+  <div class="page" id="page-settings">
+    <div class="ph"><button class="back" data-back>‹</button><h3>设置</h3></div>
+    <div class="pb">
+      <div class="setgroup">
+        <div class="sg-t">地图源</div>
+        <div style="padding:0 12px 8px">
+          <div class="segfull" id="setMapSrc">
+            <button class="on" data-src="offline">离线（默认）</button>
+            <button data-src="online">在线高德</button>
+          </div>
+          <div id="amapKeyBox" style="display:none;font-size:10px;color:#6B7B72">
+            <div style="margin:4px 0 3px">Key</div>
+            <input id="amapKey" type="text" placeholder="高德 Key" style="width:100%;padding:5px;border-radius:6px;border:1px solid var(--line);font-size:11px">
+            <div style="margin:6px 0 3px">安全密钥</div>
+            <input id="amapSec" type="text" placeholder="安全密钥（本地存储）" style="width:100%;padding:5px;border-radius:6px;border:1px solid var(--line);font-size:11px">
+            <div style="margin-top:5px;font-size:9px;color:#9AA8A0">仅存本地，不上传（CR-06）</div>
+          </div>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="sg-t">实时更新范围</div>
+        <div style="padding:0 12px 8px">
+          <div class="segfull" id="setRange">
+            <button class="on" data-rg="city">当前城市</button>
+            <button data-rg="multi">指定多城</button>
+            <button data-rg="all">全部</button>
+          </div>
+          <div style="font-size:9.5px;color:#9AA8A0;margin-top:4px" id="rangeInfo">预估配额：低 · 上次同步：—</div>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="sg-t">定位方式</div>
+        <div style="padding:0 12px 8px">
+          <div class="segfull">
+            <button class="on">直线</button>
+            <button class="dis">驾车(二期)</button>
+            <button class="dis">地铁(二期)</button>
+          </div>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="sg-t">缓存</div>
+        <div class="rowline"><span class="rl-k">TTL</span>
+          <select id="setTTL" style="color:#111;background:#fff;border:1px solid var(--line)">
+            <option value="6">6 小时</option><option value="12" selected>12 小时</option>
+          </select></div>
+        <div class="rowline"><span class="rl-k">离线包</span><span class="rl-v" id="packInfo">v1.6.9 · —</span></div>
+        <div class="rowline"><span class="rl-k">手动清缓存</span>
+          <button id="clearCache" style="background:var(--danger);color:#fff;border:0;border-radius:6px;padding:4px 10px;font-size:10px;cursor:pointer">清除</button></div>
+        <div class="rowline"><span class="rl-k">数据源</span><span class="rl-v" id="bffState">本地计划时刻</span></div>
+        <div style="padding:4px 12px 8px;font-size:10px;color:#6B7B72">
+          <div style="margin-bottom:4px">真实 BFF 地址（留空=纯本地/离线，不填也能用）</div>
+          <input id="bffBase" type="text" placeholder="http://127.0.0.1:8787" style="width:100%;padding:5px;border-radius:6px;border:1px solid var(--line);font-size:11px">
+          <div style="margin-top:5px;display:flex;gap:6px">
+            <button id="bffSave" style="background:#3E8E4E;color:#fff;border:0;border-radius:5px;padding:3px 10px;font-size:10px;cursor:pointer">保存并连接</button>
+            <button id="bffTest" style="background:#fff;color:#0F3D2E;border:1px solid var(--line);border-radius:5px;padding:3px 10px;font-size:10px;cursor:pointer">测试连接</button>
+          </div>
+          <div id="bffTip" style="margin-top:4px"></div>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="sg-t">显示</div>
+        <div style="padding:4px 12px 8px">
+          <div class="segfull" id="setTheme">
+            <button class="on" data-th="light">浅色</button>
+            <button data-th="dark">深色</button>
+          </div>
+          <div class="segfull" id="setCVD" style="margin-top:6px">
+            <button class="on" data-cvd="off">标准色带</button>
+            <button data-cvd="on">色弱模式</button>
+          </div>
+        </div>
+      </div>
+      <div class="setgroup">
+        <div class="sg-t">合规</div>
+        <div class="rowline"><span class="rl-k">免责声明</span>
+          <div class="sw on" id="discSw" style="transform:scale(.8)"><i></i></div></div>
+        <div class="rowline"><span class="rl-k">审图号</span><span class="rl-v">GS(2024)0000 · 示例</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== P-07 关于页 ===== -->
+  <div class="page" id="page-about">
+    <div class="ph"><button class="back" data-back>‹</button><h3>关于</h3></div>
+    <div class="pb">
+      <div class="card" style="text-align:center">
+        <div class="aboutlogo">🚄</div>
+        <div class="aboutname">高铁雷达 CRadar</div>
+        <div class="aboutslogan">打开，看看你能跑多远</div>
+        <div style="font-size:10px;color:#6B7B72;line-height:1.6;text-align:left">
+          命名释义：「雷达」以来源站为中心，按真实方位与时长展开可达高铁站；「等时圈」把乘车时间变成看得见的圈层。<br>
+          数据来源：12306 公开接口/时刻，仅作参考。<br>
+          离线瓦片来源与审图号：GS(2024)0000（示例）。
+        </div>
+      </div>
+      <div class="card kvlist">
+        <h4>📋 信息</h4>
+        <div class="kv"><span class="k">版本</span><span class="v">v1.6.10 (L0 零成本档)</span></div>
+        <div class="kv"><span class="k">数据版本</span><span class="v" id="aboutDataVer">—</span></div>
+        <div class="kv"><span class="k">开源协议</span><span class="v">MIT（示例）</span></div>
+        <div class="kv"><span class="k">反馈入口</span><span class="v">GitHub Issues</span></div>
+      </div>
+      <div class="card">
+        <h4>⚠️ 免责声明</h4>
+        <div style="font-size:10px;color:#6B7B72;line-height:1.6">
+          本工具展示的时刻、余票、检票口等信息来自公开数据，可能存在延迟或误差，仅供参考，不构成出行依据。
+          检票口与站台以车站广播及现场大屏为准。晚点信息为近似推算，实际以铁路部门发布为准。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== P-06 登录页（占位）===== -->
+  <div class="page" id="page-login">
+    <div class="ph"><button class="back" data-back>‹</button><h3>登录</h3></div>
+    <div class="pb">
+      <div class="empty">
+        <div class="big">🔒</div>
+        <div>12306 登录二期开放</div>
+        <div style="font-size:9.5px;margin-top:5px">一期不接 12306 登录（验证码/封号风险）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示条 -->
+  <div class="tip" id="sw-tip">检测到数据新版本，点击刷新加载最新离线数据包
+    <button id="sw-now">立即刷新</button><button id="sw-later">稍后</button></div>
+  <div class="tip" id="cache-tip">浏览器已清除本地离线数据包，正在重新下载…</div>
+  <div class="tip" id="sw-stale-tip">正在使用离线缓存，数据更新中…</div>
+  <div class="tip" id="mem-tip">设备内存不足，请尝试清理缓存</div>
+  <div class="toast" id="toast"></div>
 </div>
 
-<div class="tip" id="sw-tip">检测到数据新版本，点击刷新加载最新离线数据包
-  <button id="sw-now">立即刷新</button><button id="sw-later">稍后</button></div>
-<div class="tip" id="cache-tip">浏览器已清除本地离线数据包，正在重新下载…</div>
-<div class="tip" id="sw-stale-tip">正在使用离线缓存，数据更新中…</div>
-<div class="tip" id="mem-tip" style="background:#8a2f2f">设备内存不足，请尝试清理缓存</div>
-<div id="detail" style="display:none"></div>
-
 <script src="js/cradar_config.js"></script>
+<script src="js/cradar_states.js"></script>
 <script src="js/radarring.js"></script>
 <script src="js/mock_adapter.js"></script>
 <script>window.CRadarDataVersion={schema:"1.6.9",source:"12306标杆车次计划时刻",stations:25,generatedAt:"2026-12-16"};</script>
 <script>
-// 真实数据（TASK-A01~A03：WGS84真实坐标 + 12306标杆车次最短乘车时长；来源 web/data/cradar-stations.json）
 var ORIGIN={"stationId": "BJP", "cityId": "beijing", "city": "北京", "station": "北京南站", "lng": 116.385126, "lat": 39.871153};
 var STATIONS=[{"stationId": "TJP", "cityId": "tianjin", "city": "天津", "station": "天津西站", "lng": 117.008, "lat": 39.154, "duration_min": 30}, {"stationId": "TJN", "cityId": "tianjin", "city": "天津", "station": "天津南站", "lng": 116.934, "lat": 39.128, "duration_min": 31}, {"stationId": "CZX", "cityId": "cangzhou", "city": "沧州", "station": "沧州西站", "lng": 116.83, "lat": 38.3, "duration_min": 48}, {"stationId": "DZH", "cityId": "dezhou", "city": "德州", "station": "德州东站", "lng": 116.35, "lat": 37.45, "duration_min": 75}, {"stationId": "JNK", "cityId": "jinan", "city": "济南", "station": "济南西站", "lng": 116.8859, "lat": 36.6691, "duration_min": 82}, {"stationId": "JNG", "cityId": "jinan", "city": "济南", "station": "济南站", "lng": 116.997, "lat": 36.667, "duration_min": 105}, {"stationId": "TAW", "cityId": "tai_an", "city": "泰安", "station": "泰安站", "lng": 117.13, "lat": 36.19, "duration_min": 130}, {"stationId": "QFH", "cityId": "qufu", "city": "曲阜", "station": "曲阜东站", "lng": 116.99, "lat": 35.57, "duration_min": 124}, {"stationId": "XFN", "cityId": "xuzhou", "city": "徐州", "station": "徐州东站", "lng": 117.34, "lat": 34.29, "duration_min": 142}, {"stationId": "BBN", "cityId": "bengbu", "city": "蚌埠", "station": "蚌埠南站", "lng": 117.39, "lat": 32.92, "duration_min": 177}, {"stationId": "NKH", "cityId": "nanjing", "city": "南京", "station": "南京南站", "lng": 118.7982, "lat": 31.9687, "duration_min": 194}, {"stationId": "SZH", "cityId": "suzhou", "city": "苏州", "station": "苏州北站", "lng": 120.6, "lat": 31.39, "duration_min": 248}, {"stationId": "AOH", "cityId": "shanghai", "city": "上海", "station": "上海虹桥站", "lng": 121.3207, "lat": 31.1941, "duration_min": 248}, {"stationId": "SHH", "cityId": "shanghai", "city": "上海", "station": "上海站", "lng": 121.455, "lat": 31.25, "duration_min": 273}, {"stationId": "ENH", "cityId": "hefei", "city": "合肥", "station": "合肥南站", "lng": 117.28, "lat": 31.8, "duration_min": 229}, {"stationId": "HGH", "cityId": "hangzhou", "city": "杭州", "station": "杭州东站", "lng": 120.21, "lat": 30.29, "duration_min": 337}, {"stationId": "SJP", "cityId": "shijiazhuang", "city": "石家庄", "station": "石家庄站", "lng": 114.48, "lat": 38.03, "duration_min": 60}, {"stationId": "ZZD", "cityId": "zhengzhou", "city": "郑州", "station": "郑州东站", "lng": 113.77, "lat": 34.75, "duration_min": 138}, {"stationId": "WHN", "cityId": "wuhan", "city": "武汉", "station": "武汉站", "lng": 114.42, "lat": 30.6, "duration_min": 235}, {"stationId": "CSQ", "cityId": "changsha", "city": "长沙", "station": "长沙南站", "lng": 113.05, "lat": 28.15, "duration_min": 310}, {"stationId": "GZQ", "cityId": "guangzhou", "city": "广州", "station": "广州南站", "lng": 113.27, "lat": 22.99, "duration_min": 437}, {"stationId": "XAY", "cityId": "xian", "city": "西安", "station": "西安北站", "lng": 108.94, "lat": 34.38, "duration_min": 275}, {"stationId": "TAP", "cityId": "taiyuan", "city": "太原", "station": "太原南站", "lng": 112.63, "lat": 37.76, "duration_min": 147}, {"stationId": "SYB", "cityId": "shenyang", "city": "沈阳", "station": "沈阳北站", "lng": 123.43, "lat": 41.82, "duration_min": 300}, {"stationId": "FZS", "cityId": "fuzhou", "city": "福州", "station": "福州站", "lng": 119.33, "lat": 26.12, "duration_min": 433}];
-var state={mode:'FASTEST_ARRIVAL',maxBucket:1,expanded:{}};
+var state={mode:'FASTEST_ARRIVAL',ver:'HSR',minBucket:0,maxBucket:7,expanded:{},ticket:false,multi:true,depDate:null,depMin:null};
 var RR=window.CRadarRadarRing;
+var PY={"beijing":"bj","tianjin":"tj","jinan":"jn","nanjing":"nj","shanghai":"sh","hangzhou":"hz","suzhou":"sz","hefei":"hf","bengbu":"bb","xuzhou":"xz","cangzhou":"cz","dezhou":"dz","tai_an":"ta","qufu":"qf","shijiazhuang":"sjz","zhengzhou":"zz","wuhan":"wh","changsha":"cs","guangzhou":"gz","xian":"xa","taiyuan":"ty","shenyang":"sy","fuzhou":"fz"};
+function $(id){return document.getElementById(id);}
+function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none';},2400);}
+function ls(k,v){if(v===undefined){try{return localStorage.getItem('cradar_'+k);}catch(e){return null;}}try{localStorage.setItem('cradar_'+k,v);}catch(e){}}
 
-// ---- LOD (DR-24) + 内存降级 (DR-21) ----
+/* 配置持久化（设计：localStorage 源站/时间/滑块/余票/范围） */
+function saveState(){ls('cfg',JSON.stringify({origin:ORIGIN,mode:state.mode,min:state.minBucket,max:state.maxBucket,ticket:state.ticket,multi:state.multi,depDate:state.depDate,depMin:state.depMin}));}
+function loadState(){try{var c=JSON.parse(ls('cfg')||'null');if(c&&c.origin){ORIGIN=c.origin;state.mode=c.mode||state.mode;state.minBucket=c.min!=null?c.min:0;state.maxBucket=c.max!=null?c.max:7;state.ticket=!!c.ticket;state.multi=c.multi!==false;state.depDate=c.depDate||null;state.depMin=c.depMin!=null?c.depMin:null;}}catch(e){}}
+
 var LOD={lodLevel:function(z){return z<11?'CLUSTER':(z<13?'CANVAS':'FULL');},
   visibleMarkerCount:function(t,z){var lv=this.lodLevel(z);
     return lv==='CLUSTER'?Math.max(1,Math.round(Math.pow(t,0.6))):(lv==='CANVAS'?Math.round(t*0.6):t);}};
 window.CRadarLOD=LOD;
-function checkMem(n){
-  var est=n*4096;
-  if(est>=160*1048576)return'HARD';
-  if(est>=64*1048576)return'SOFT';
-  return'OK';
+function checkMem(n){var est=n*4096;if(est>=160*1048576)return'HARD';if(est>=64*1048576)return'SOFT';return'OK';}
+
+/* 出发时刻：使用选择器指定的时刻，否则当前时刻 */
+function depDate(){return state.depDate||new Date().toISOString().slice(0,10);}
+function depMinutes(){if(state.depMin!=null)return state.depMin;var d=new Date();return d.getHours()*60+d.getMinutes();}
+function waitMin(){var m=depMinutes();return (60-(m%60))%60;}
+function effDuration(s){return state.mode==='FASTEST_ARRIVAL'? waitMin()+s.duration_min : s.duration_min;}
+function bucketHour(b){return [1,2,3,4,6,8,12][Math.max(0,Math.min(6,b))]||1;}
+
+/* 标签防重叠：简单垂直堆叠去碰撞 */
+/* 标签聚焦：默认只给「近场 + 城市主标签」常显文字；
+   远站(>FOCUS_KM) 与放不下的密集标签收起为小圆点(.lblDot)，点圆点才弹出详情卡。
+   这样窄屏 430px 下 8h 外的武汉/杭州/上海/南京不再挤在底部摘要条上。 */
+var FOCUS_KM=111*4.2;   // 常显文字的径向范围（约 4.2h 内）
+function layoutLabels(items){
+  var cv=$('map'), ctx=cv.getContext('2d');
+  ctx.font='600 10.5px sans-serif';
+  items.forEach(function(it){ it.tw=(ctx.measureText?ctx.measureText(it.txt).width:it.txt.length*6.5)+6; it.th=it.h; });
+  var cx=cv.width/2, cy=cv.height/2;
+  items.forEach(function(it){ it._d=Math.hypot(it.x-cx,(it.y-9)-cy); });
+  // 优先级：城市主标签 > 子站；同层近的先放
+  items.sort(function(a,b){return (a.sub?1:0)-(b.sub?1:0)||a._d-b._d;});
+  var placed=[], H=cv.height, bottomPad=44;
+  function hit(r){for(var i=0;i<placed.length;i++){var o=placed[i];
+    if(r.x<o.x+o.w&&r.x+r.w>o.x&&r.y<o.y+o.h&&r.y+r.h>o.y)return true;}return false;}
+  function inB(r){return r.x>=2&&r.x+r.w<=cv.width-2&&r.y>=2&&r.y+r.h<=H-bottomPad;}
+  var A=[[9,-6,0,0.5],[9,-15,0,1],[9,4,0,0],[-9,-6,1,0.5],[-9,-15,1,1],[-9,4,1,0],[0,-13,0.5,1],[0,7,0.5,0]];
+  var scale=(Math.min(cv.width,cv.height)/2-20)/(111*8*1.05);
+  items.forEach(function(it){
+    // 远站 或 (非城市主标签) 默认收起为圆点，不参与文字排布
+    var farPx=(it._d)/ (scale||1);            // 换算回 km 量级
+    it.collapsed=false;
+    if(it.sub){ it.collapsed=true; }
+    else if(farPx>FOCUS_KM && !state.expanded){ it.collapsed=true; }
+    if(it.collapsed) return;
+    var ax0=it.x, ay0=it.y-9, best=null;
+    for(var i=0;i<A.length;i++){var dx=A[i][0],dy=A[i][1],al=A[i][2],at=A[i][3];
+      var tx=ax0+dx, ty=ay0+dy; var r={x:tx-al*it.tw,y:ty-at*it.th,w:it.tw,h:it.th};
+      if(inB(r)&&!hit(r)){best={tx:tx,ty:ty,al:al,at:at,rect:r};break;}}
+    if(!best){ // 近场主标签才允许径向推远；推不开就收起
+      var rx0=ax0-cx, ry0=ay0-cy, len=Math.hypot(rx0,ry0)||1, ux=rx0/len, uy=ry0/len;
+      for(var s=1;s<=5;s++){var ex=ax0+ux*13*s, ey=ay0+uy*13*s; var r2={x:ex-it.tw/2,y:ey-it.th/2,w:it.tw,h:it.th};
+        if(inB(r2)&&!hit(r2)){best={tx:ex,ty:ey,al:0.5,at:0.5,rect:r2,leader:true};break;}}
+    }
+    if(!best){ it.collapsed=true; return; }
+    it.tx=best.tx; it.ty=best.ty; it.al=best.al; it.at=best.at; it.leader=best.leader;
+    placed.push(best.rect);
+  });
+  return items;
 }
 
-function waitMin(){var d=new Date();return (60-d.getMinutes())%60;} // 到下一整点
-function effDuration(s){
-  var ride=s.duration_min;
-  return state.mode==='FASTEST_ARRIVAL'? waitMin()+ride : ride;
-}
 function render(){
   var list=STATIONS.map(function(s){return {cityId:s.cityId,city:s.city,station:s.station,lng:s.lng,lat:s.lat,duration_min:effDuration(s),stationId:s.stationId};});
-  var visible=list.filter(function(s){var b=RR.bucketOf(s.duration_min);return b!==null&&b<=state.maxBucket;});
+  var visible=list.filter(function(s){var b=RR.bucketOf(s.duration_min);return b!==null&&b>=state.minBucket&&b<=state.maxBucket;});
+  if(!state.multi){
+    var seen={};visible=visible.filter(function(s){if(seen[s.cityId])return false;seen[s.cityId]=1;return true;});
+  }
   var clusters=RR.cluster(visible);
   var stationCount=clusters.reduce(function(a,c){return a+c.count;},0);
-  // 内存降级：超硬阈值显空态，不渲染等时面（DR-21）
-  var lv=checkMem(stationCount);
-  var memTip=document.getElementById('mem-tip');
-  if(lv==='HARD'){ memTip.style.display='block';
-    document.getElementById('summary').textContent='设备内存不足，请尝试清理缓存'; return; }
+  var lv=checkMem(stationCount);var memTip=$('mem-tip');
+  if(lv==='HARD'){memTip.style.display='block';$('summary').textContent='设备内存不足，请尝试清理缓存';return;}
   memTip.style.display='none';
-  RR.draw(document.getElementById('map'),ORIGIN,visible,{expanded:state.expanded});
+  RR.draw($('map'),ORIGIN,visible,{expanded:state.expanded});
+  drawLabels(visible);
   var modeText=state.mode==='FASTEST_ARRIVAL'?'最快到达':'最短行程';
-  document.getElementById('summary').textContent='当前筛选（'+modeText+'）：1–'+(state.maxBucket===0?1:[1,2,3,4,6,8][state.maxBucket])+' 小时，共 '+stationCount+' 个可达高铁站';
+  $('summary').textContent='当前筛选（'+modeText+'）：'+bucketHour(state.minBucket)+'–'+bucketHour(state.maxBucket)+' 小时，共 '+stationCount+' 个可达高铁站';
+  $('dataTime').textContent='数据时间 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+(state.ticket?' · 含余票':' · 计划时刻');
+  saveState();
 }
-function buildLegend(){
-  var el=document.getElementById('legend');el.innerHTML='';
-  RR.BUCKET_LABEL.forEach(function(l,i){
-    var s=document.createElement('span');s.textContent=l;s.style.background=RR.BUCKET_COLOR[i];
-    if(i>=6)return;el.appendChild(s);
+
+/* 用绝对定位 DOM 标签覆盖在 canvas 上，做防重叠 */
+function drawLabels(visible){
+  var wrap=$('map').parentNode;
+  var old=wrap.querySelectorAll('.lbl');for(var i=0;i<old.length;i++)old[i].remove();
+  var W=$('map').width,H=$('map').height,cx=W/2,cy=H/2;
+  var maxKm=111*8*1.05,scale=(Math.min(W,H)/2-20)/maxKm;
+  var cls=RR.cluster(visible.filter(function(s){return RR.bucketOf(s.duration_min)!==null;}));
+  var items=[];
+  cls.forEach(function(c){
+    var pr=RR.project?RR.project(ORIGIN,c):{x:(c.lng-ORIGIN.lng)*111*Math.cos(ORIGIN.lat*Math.PI/180),y:-(c.lat-ORIGIN.lat)*111};
+    var x=cx+pr.x*scale,y=cy+pr.y*scale;
+    var txt=c.kind==='city'?c.city+' '+(c.duration_min/60).toFixed(1)+'h'+(c.count>1?' ('+c.count+')':''):c.station+' '+(c.duration_min/60).toFixed(1)+'h';
+    items.push({x:x,y:y+9,w:txt.length*6.5+6,h:12,txt:txt,rec:c});
+    if(c.kind==='city'&&state.expanded&&state.expanded[c.cityId]){
+      (c.children||[]).forEach(function(ch){
+        var cp={x:(ch.lng-ORIGIN.lng)*111*Math.cos(ORIGIN.lat*Math.PI/180),y:-(ch.lat-ORIGIN.lat)*111};
+        var x2=cx+cp.x*scale,y2=cy+cp.y*scale;
+        items.push({x:x2,y:y2+9,w:(ch.station+(ch.duration_min/60).toFixed(1)+'h').length*6+4,h:11,txt:ch.station+' '+(ch.duration_min/60).toFixed(1)+'h',rec:{kind:'station',station:ch.station,duration_min:ch.duration_min,stationId:ch.stationId,cityId:ch.cityId},sub:true});
+      });
+    }
+  });
+  var laid=layoutLabels(items);
+  laid.forEach(function(it){
+    var d=document.createElement('div');
+    if(it.collapsed){
+      /* 收起态：一个小圆点，点击才弹出详情（含远站），不占文字空间、不压底部摘要条 */
+      d.className='lblDot';
+      d.style.cssText='position:absolute;left:'+(it.x-4)+'px;top:'+(it.y-13)+'px;width:8px;height:8px;'
+        +'border-radius:50%;background:'+(it.sub?'#9AA8A0':'#3E8E4E')+';border:1.5px solid #fff;'
+        +'box-shadow:0 0 2px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;z-index:11';
+      d.title=it.txt;
+      d.onclick=function(ev){ev.stopPropagation();openSheet(it.rec);};
+    }else{
+      d.className='lbl';
+      var L=it.tx!==undefined?it.tx:(it.x+9), T=it.ty!==undefined?it.ty:(it.ly-6);
+      var al=it.al!==undefined?it.al:0, at=it.at!==undefined?it.at:0.5;
+      d.style.cssText='position:absolute;left:'+(L-al*(it.tw||it.txt.length*6.5))+'px;top:'+(T-at*(it.th||12))+'px;font-size:'+(it.sub?'9.5px':'10.5px')+';'
+        +'color:'+(it.sub?'#555':'#0F3D2E')+';font-weight:'+(it.sub?'400':'600')+';background:rgba(255,255,255,.82);'
+        +'padding:1px 3px;border-radius:3px;pointer-events:auto;cursor:pointer;white-space:nowrap;z-index:12'
+        +(it.leader?';border-left:2px solid rgba(120,120,120,.5)':'');
+      d.textContent=it.txt;
+      d.onclick=function(ev){ev.stopPropagation();openSheet(it.rec);};
+    }
+    wrap.appendChild(d);
   });
 }
-// 交互
-document.getElementById('modeSeg').addEventListener('click',function(e){
+if(typeof RR!=='undefined'&&RR&&!RR.project){RR.project=function(o,p){return {x:(p.lng-o.lng)*111*Math.cos(o.lat*Math.PI/180),y:-(p.lat-o.lat)*111};};}
+
+/* ---- 城市搜索 ---- */
+function buildSuggest(q){
+  q=(q||'').trim().toLowerCase();var box=$('suggest');box.innerHTML='';
+  var cities={};STATIONS.forEach(function(s){(cities[s.cityId]=cities[s.cityId]||[]).push(s);});
+  var keys=Object.keys(cities).filter(function(cid){
+    var c=cities[cid][0];if(!q)return true;
+    return c.city.toLowerCase().indexOf(q)>=0||(PY[cid]||'').indexOf(q)>=0||c.station.toLowerCase().indexOf(q)>=0;
+  });
+  if(!keys.length){box.innerHTML='<div class="row"><span class="sub">无匹配城市</span></div>';box.style.display='block';return;}
+  if(q)box.innerHTML='<div class="grp">城市</div>';
+  keys.slice(0,8).forEach(function(cid){
+    var g=cities[cid],rep=g.reduce(function(a,b){return a.duration_min<=b.duration_min?a:b;});
+    var row=document.createElement('div');row.className='row';
+    row.innerHTML='<div>'+rep.city+'　<span class="sub">'+(PY[cid]||'')+(g.length>1?' · '+g.length+'站':'')+' · 最快'+(rep.duration_min/60).toFixed(1)+'h</span></div>';
+    row.onclick=function(){
+      ORIGIN={stationId:rep.stationId,cityId:rep.cityId,city:rep.city,station:rep.station,lng:rep.lng,lat:rep.lat};
+      state.expanded={};$('selCity').textContent=rep.city;$('selStation').textContent=rep.station+(g.length>1?' 等'+g.length+'站':'');
+      $('searchWrap').style.display='none';box.style.display='none';$('cityInput').value='';render();
+    };
+    box.appendChild(row);
+  });
+  box.style.display='block';
+}
+
+/* ---- 详情卡（P-03 简版，展开到 station）---- */
+function openSheet(rec){
+  $('shName').textContent=rec.kind==='city'?rec.city:rec.station;
+  var hrs=(rec.duration_min/60).toFixed(1);
+  $('shMeta').textContent=(rec.city||'')+' · 约 '+hrs+' 小时 · '+(rec.kind==='city'?rec.count+' 个高铁站':'高铁站');
+  var b=$('shBody');b.innerHTML='';
+  b.innerHTML+='<div class="tagline"><span class="tg">高铁</span><span class="tg mute">计划时刻</span></div>';
+  var kv=[['车站',rec.station||rec.city],['用时',hrs+' 小时'],['里程','约 '+Math.round(hrs*250)+' km（估）'],['检票口',state.ticket?'—':'开启余票开关后查询']];
+  kv.forEach(function(r){var d=document.createElement('div');d.className='kv';d.innerHTML='<span class="k">'+r[0]+'</span><span class="v">'+r[1]+'</span>';b.appendChild(d);});
+  if(rec.kind==='city'&&rec.stations){
+    var t=document.createElement('div');t.style.marginTop='8px';t.innerHTML='<div class="kv"><span class="k">直达班次</span></div>';
+    rec.stations.forEach(function(s){
+      var r=document.createElement('div');r.className='trainrow';
+      r.innerHTML='<span class="no">G'+trainNo(s.stationId)+'</span><span class="tm">'+(s.duration_min/60).toFixed(1)+'h</span><span style="font-size:10px;color:#6B7B72">'+s.station+'</span><span class="gate">检票</span>';
+      t.appendChild(r);
+    });
+    b.appendChild(t);
+  }
+  if(state.ticket){
+    var tb=document.createElement('div');tb.className='ticketbox';
+    tb.innerHTML='<span>余票</span><b id="tkv">点右侧查询</b><button class="ticketbtn" id="tkbtn">查余票</button>';
+    b.appendChild(tb);
+    $('tkbtn').onclick=function(){window.CRadarQueryTicket&&window.CRadarQueryTicket(rec.stationId||(rec.stations&&rec.stations[0]&&rec.stations[0].stationId)||'UNK');};
+  }
+  /* 加入行程：把当前详情卡落到行程页“当前行程” */
+  var addBtn=document.createElement('div');addBtn.className='ticketbox';
+  addBtn.innerHTML='<span>行程</span><b style="font-size:10px;color:#6B7B72">存到本地</b><button class="ticketbtn" id="tkAddTrip">加入行程</button>';
+  b.appendChild(addBtn);
+  $('tkAddTrip').onclick=function(){
+    window.CRadarAddTrip&&window.CRadarAddTrip({
+      _id:Date.now()+'', no:'G'+trainNo(rec.stationId||(rec.stations&&rec.stations[0].stationId)||'UNK'),
+      from:(ORIGIN&&ORIGIN.station)||'北京南站', to:rec.station||rec.city, toId:rec.stationId||'',
+      date:depDate(), time:String(Math.floor(depMinutes()/60)).padStart(2,'0')+':'+String(depMinutes()%60).padStart(2,'0'),
+      gate:state.ticket?'—':'开启余票后查询'
+    });
+    closeSheet();
+  };
+  $('sheet').classList.add('up');
+}
+/* 车次号：按站ID稳定派生（同一站每次一致，非随机） */
+function trainNo(id){var h=0;id=id||'';for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%9000;return 1000+h;}
+function closeSheet(){$('sheet').classList.remove('up');}
+
+/* ---- 双滑块（1–12h，默认1–8）---- */
+function syncDual(){
+  var lo=$('rMin'),hi=$('rMax');var a=+lo.value,b=+hi.value;
+  if(a>b){var t=a;a=b;b=t;}
+  var pct=function(v){return ((v-1)/11*100);};
+  $('dualFill').style.left=pct(a)+'%';$('dualFill').style.right=(100-pct(b))+'%';
+  $('rangeText').textContent=(a===b?a:(a+'–'+b))+' 小时';
+  state.minBucket=RR.bucketOf(a*60);state.maxBucket=RR.bucketOf(b*60);
+  if(state.maxBucket==null)state.maxBucket=6;
+  render();
+}
+
+/* ---- 页面切换 ---- */
+function closeAllPages(){['trip','settings','about','login'].forEach(function(p){$( 'page-'+p).classList.remove('up');});$('tabbar').style.display='flex';}
+function openPage(p){closeAllPages();$('page-'+p).classList.add('up');
+  [].forEach.call($('tabbar').children,function(b){b.classList.toggle('on',b.dataset.tab===p||(p==='login'&&b.dataset.tab==='trip'));});}
+$('tabbar').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  var t=b.dataset.tab;
+  if(t==='map'){closeAllPages();[].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');return;}
+  if(t==='trip'){renderTrip();openPage('trip');}
+  else if(t==='settings'){openPage('settings');}
+  else if(t==='about'){openPage('about');}
+});
+document.addEventListener('click',function(e){
+  if(e.target.closest('[data-back]')){closeAllPages();[].forEach.call($('tabbar').children,function(x){x.classList.toggle('on',x.dataset.tab==='map')});}
+  if(e.target.closest('[data-gologin]')){openPage('login');}
+});
+
+/* ---- P-04 行程页（可增删/清空/落库，接 BFF 余票）---- */
+function renderTrip(){
+  var cur=loadTrips('cur'),his=loadTrips('his');
+  var ce=$('tripCurList'),he=$('tripHisList');
+  ce.innerHTML='';he.innerHTML='';
+  if(!cur.length){$('tripEmpty').style.display='block';var eb=$('tripEmpty').querySelector('button');if(eb)eb.style.display='inline-block';}
+  else{$('tripEmpty').style.display='none';cur.forEach(function(t){ce.appendChild(tripCard(t,'cur'));});}
+  if(!his.length){he.innerHTML='<div class="empty" style="padding:16px"><div class="big">🕐</div><div>暂无历史行程</div></div>';}
+  else his.forEach(function(t){he.appendChild(tripCard(t,'his'));});
+  // 汇总条
+  var sum=$('tripSummary');
+  if(sum)sum.textContent=cur.length?('当前 '+cur.length+' 条行程 · 历史 '+his.length+' 条'):'暂无行程';
+}
+function tripCard(t,kind){
+  var d=document.createElement('div');d.className='tripcard';
+  var head=document.createElement('div');head.className='tn';
+  head.textContent=(t.no||'—')+'　'+(t.from||'')+'→'+(t.to||'');
+  var meta=document.createElement('div');meta.className='tm';
+  meta.textContent=(t.date||'')+' '+(t.time||'')+' · '+(t.gate||'检票口待定');
+  d.appendChild(head);d.appendChild(meta);
+  if(kind==='cur'){
+    var row=document.createElement('div');row.style.marginTop='6px';
+    var b1=document.createElement('button');b1.textContent='查余票';
+    b1.style.cssText='font-size:10px;background:#3E8E4E;color:#fff;border:0;border-radius:5px;padding:3px 8px;margin-right:6px;cursor:pointer';
+    b1.onclick=function(ev){ev.stopPropagation();window.CRadarQueryTicket&&window.CRadarQueryTicket(t.toId||t.to);};
+    var b2=document.createElement('button');b2.textContent='移入历史';
+    b2.style.cssText='font-size:10px;background:#EEF3EF;color:#0F3D2E;border:1px solid var(--line);border-radius:5px;padding:3px 8px;margin-right:6px;cursor:pointer';
+    b2.onclick=function(ev){ev.stopPropagation();moveTrip(t,'his');};
+    var b3=document.createElement('button');b3.textContent='删除';
+    b3.style.cssText='font-size:10px;background:#fff;color:#B44444;border:1px solid #E4C4C4;border-radius:5px;padding:3px 8px;cursor:pointer';
+    b3.onclick=function(ev){ev.stopPropagation();delTrip(t);};
+    row.appendChild(b1);row.appendChild(b2);row.appendChild(b3);d.appendChild(row);
+  }
+  return d;
+}
+function loadTrips(k){try{return JSON.parse(ls('trip_'+k)||'[]');}catch(e){return[];}}
+/* 设置页：BFF 数据源配置（填地址→探活→真实接口；不填=本地计划时刻） */
+document.addEventListener('click',function(e){
+  var s=e.target.closest('#bffSave'), t=e.target.closest('#bffTest');
+  if(!s&&!t)return;
+  var inp=$('bffBase'), tip=$('bffTip'), st=$('bffState');
+  var v=(inp.value||'').trim();
+  (window.CRadarProbeBFF?window.CRadarProbeBFF(v):Promise.resolve(false)).then(function(ok){
+    if(v&&ok){try{localStorage.setItem('cradar_bffBase',v.replace(/\/$/,''));}catch(_){}
+      tip.innerHTML='<span style="color:#3E8E4E">✓ 已连接真实 BFF</span>';st.textContent='真实数据';}
+    else if(v&&!ok){tip.innerHTML='<span style="color:#B44444">✗ 连不上，仍用本地计划时刻</span>';st.textContent='本地计划时刻';}
+    else{tip.innerHTML='<span style="color:#6B7B72">已切回本地模式</span>';st.textContent='本地计划时刻';}
+  });
+});
+(function(){var inp=$('bffBase'),st=$('bffState');if(inp){try{inp.value=localStorage.getItem('cradar_bffBase')||'';}catch(e){}
+  if(inp.value&&window.CRadarBFFReal&&window.CRadarBFFReal())st.textContent='真实数据';}})();
+document.addEventListener('click',function(e){
+  var c=e.target.closest('#tripClear');if(!c)return;
+  var onCur=$('tripCurList').style.display!=='none';
+  if(confirm(onCur?'清空当前行程列表？':'清空历史行程列表？'))clearTrips(onCur?'cur':'his');
+});
+function saveTrips(k,v){ls('trip_'+k,JSON.stringify(v));}
+function addTrip(t){var c=loadTrips('cur');c.unshift(t);saveTrips('cur',c);renderTrip();toast('已加入行程');}
+function delTrip(t){var c=loadTrips('cur').filter(function(x){return x._id!==t._id;});saveTrips('cur',c);renderTrip();}
+function moveTrip(t,to){
+  var c=loadTrips('cur').filter(function(x){return x._id!==t._id;});
+  var h=loadTrips('his');t._done=1;h.unshift(t);
+  saveTrips('cur',c);saveTrips('his',h);renderTrip();toast('已移入历史');
+}
+function clearTrips(kind){if(kind==='his'){saveTrips('his',[]);}else{saveTrips('cur',[]);}renderTrip();toast('已清空');}
+window.CRadarAddTrip=addTrip;
+$('tripTab').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
+  var c=b.dataset.tt==='cur';
+  $('tripCurList').style.display=c?'block':'none';
+  $('tripHisList').style.display=c?'none':'block';
+  $('tripEmpty').style.display='none';
+});
+
+/* ---- P-05 设置页 ---- */
+$('setMapSrc').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
+  $('amapKeyBox').style.display=b.dataset.src==='online'?'block':'none';
+  if(b.dataset.src==='online')toast('在线底图需有效 Key，失败自动回退雷达圈');
+});
+$('amapKey').addEventListener('input',function(){ls('amapKey',this.value);});
+$('amapSec').addEventListener('input',function(){ls('amapSec',this.value);});
+$('setRange').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
+  var q={city:'低',multi:'中',all:'高'}[b.dataset.rg]||'低';
+  $('rangeInfo').textContent='预估配额：'+q+' · 上次同步：—';
+});
+$('setTheme').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
+  document.body.style.filter=b.dataset.th==='dark'?'invert(.92) hue-rotate(180deg)':'';
+  toast(b.dataset.th==='dark'?'深色模式（示意）':'浅色模式');
+});
+$('setCVD').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
+  var g=b.dataset.cvd==='on'?'linear-gradient(90deg,#2c7fb8,#7fcdbb,#edf8b1,#fec44f,#d95f0e)':'linear-gradient(90deg,#1B5E3A,#3E8E4E,#6FB04A,#9CC63A,#C7D22E,#E8D321)';
+  document.querySelector('.legend .bar').style.background=g;
+  document.documentElement.style.setProperty('--grad',g);
+  toast(b.dataset.cvd==='on'?'色弱友好色带':'标准色带');
+});
+$('setTTL').addEventListener('change',function(){toast('缓存 TTL 设为 '+this.value+' 小时');});
+$('clearCache').addEventListener('click',function(){
+  if('caches' in window){caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).then(function(){toast('已清除缓存');});}
+  else toast('已清除缓存');
+});
+$('discSw').addEventListener('click',function(){
+  this.classList.toggle('on');
+  var on=this.classList.contains('on');
+  document.querySelector('.disclaimer').style.display=on?'block':'none';
+});
+
+/* ---- 交互绑定 ---- */
+$('selBtn').onclick=function(){var w=$('searchWrap');w.style.display=w.style.display==='block'?'none':'block';if(w.style.display==='block'){$('cityInput').focus();buildSuggest('');}};
+$('cityInput').oninput=function(e){buildSuggest(e.target.value);};
+$('modeSeg').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
   state.mode=b.dataset.mode;render();
 });
-document.getElementById('rangeSlider').addEventListener('input',function(e){
-  var h=+e.target.value;state.maxBucket=RR.bucketOf(h*60);
-  document.getElementById('rangeText').textContent='1–'+h+' 小时';render();
+$('verSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||b.classList.contains('dis')){if(b&&b.classList.contains('dis'))toast('普速/混合版二期开放');return;}
+  [].forEach.call(this.children,function(x){if(!x.classList.contains('dis'))x.classList.remove('on')});b.classList.add('on');
+  state.ver=b.dataset.ver;toast('已切高铁版');
 });
-document.getElementById('map').addEventListener('click',function(e){
+$('rMin').addEventListener('input',syncDual);$('rMax').addEventListener('input',syncDual);
+$('ticketSw').onclick=function(){this.classList.toggle('on');state.ticket=this.classList.contains('on');render();toast(state.ticket?'余票模式：点站手动查询':'已关闭余票模式');};
+$('multiSw').onclick=function(){this.classList.toggle('on');state.multi=this.classList.contains('on');render();};
+$('refreshBtn').onclick=function(){this.classList.add('spin');var b=this;setTimeout(function(){b.classList.remove('spin');render();toast('已按当前时间重新计算');},700);};
+$('sheetClose').onclick=closeSheet;
+$('dateSel').addEventListener('change',function(){state.depDate=this.value;render();toast('出发日期已更新');});
+$('timeSel').addEventListener('change',function(){var v=this.value.split(':');state.depMin=(+v[0])*60+(+v[1]);render();toast('出发时刻已更新，圈层重算');});
+$('map').addEventListener('click',function(e){
   var rect=e.target.getBoundingClientRect();
-  var x=e.clientX-rect.left,y=e.clientY-rect.top;
-  var list=STATIONS.map(function(s){return {cityId:s.cityId,city:s.city,station:s.station,lng:s.lng,lat:s.lat,duration_min:effDuration(s)};});
-  var hit=RR.hitTest? RR.hitTest(document.getElementById('map'),ORIGIN,list,{expanded:state.expanded},x,y):null;
-  var d=document.getElementById('detail');
-  if(hit&&hit.kind==='city'){ state.expanded[hit.cityId]=!state.expanded[hit.cityId]; render();
-    d.style.display='block';
-    d.textContent=state.expanded[hit.cityId]?(hit.stations||[]).map(function(s){return s.station+' '+s.duration_min+'min';}).join(' | '):hit.city;
-    if(window.CRadarQueryDelay)window.CRadarQueryDelay(hit.cityId,60);
-  }else if(hit){ d.style.display='block'; d.textContent=hit.station+' '+hit.duration_min+'min';
-    if(window.CRadarQueryTicket)window.CRadarQueryTicket(hit.stationId); }
+  var x=(e.clientX-rect.left)*(e.target.width/rect.width),y=(e.clientY-rect.top)*(e.target.height/rect.height);
+  var list=STATIONS.map(function(s){return {cityId:s.cityId,city:s.city,station:s.station,lng:s.lng,lat:s.lat,duration_min:effDuration(s),stationId:s.stationId};});
+  var hit=RR.hitTest?RR.hitTest($('map'),ORIGIN,list,{expanded:state.expanded},x,y):null;
+  if(hit){
+    if(hit.kind==='city'){state.expanded[hit.cityId]=!state.expanded[hit.cityId];render();
+      if(state.expanded[hit.cityId])openSheet(hit);else closeSheet();
+      if(window.CRadarQueryDelay)window.CRadarQueryDelay(hit.cityId,60);
+    }else{openSheet(hit);if(window.CRadarQueryTicket&&state.ticket)window.CRadarQueryTicket(hit.stationId);}
+  }else closeSheet();
 });
-// 预售期禁选（DR-30）：仅允许今天起 15 天内
-(function(){
-  var d=document.getElementById('dateSel'),now=new Date();
-  var max=new Date(now.getTime()+14*864e5).toISOString().slice(0,10);
-  d.min=now.toISOString().slice(0,10);d.max=max;d.value=now.toISOString().slice(0,10);
+(function(){var d=$('dateSel'),n=new Date();var max=new Date(n.getTime()+14*864e5).toISOString().slice(0,10);
+  d.min=n.toISOString().slice(0,10);d.max=max;d.value=state.depDate||n.toISOString().slice(0,10);
+  var t=$('timeSel'),h=new Date();if(state.depMin!=null){t.value=(Math.floor(state.depMin/60)<10?'0':'')+Math.floor(state.depMin/60)+':'+(state.depMin%60<10?'0':'')+(state.depMin%60);}
+  else t.value=(h.getHours()<10?'0':'')+h.getHours()+':'+(h.getMinutes()<10?'0':'')+h.getMinutes();
+  var dv=window.CRadarDataVersion;$('packInfo').textContent=(dv?dv.schema:'—')+' · '+(dv?dv.stations:'—')+'站';
+  $('aboutDataVer').textContent=dv?(dv.schema+' / '+dv.source+' / '+dv.generatedAt):'—';
+  var ak=ls('amapKey');if(ak){$('amapKey').value=ak;}
 })();
-buildLegend();render();
+loadState();
+/* 恢复滑块UI */
+(function(){var a=state.minBucket,b=state.maxBucket;var h2v={1:1,2:2,3:3,4:4,6:5,8:6,12:7};
+  $('rMin').value=h2v[bucketHour(a)]||1;$('rMax').value=h2v[bucketHour(b)]||8;
+  $('ticketSw').classList.toggle('on',state.ticket);$('multiSw').classList.toggle('on',state.multi);
+  $('modeSeg').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x.dataset.mode===state.mode);});
+})();
+syncDual();
 
-// ---- TASK-E00：BFF Mock 适配（无后端也能跑通；DR-12 余票仅手动、429 降级；DR-27 晚点 3h 窗口）----
+/* ---- Mock 网关 ---- */
 (function(){
-  var M=window.CRadarMock; if(!M) return;
-  var tip=document.getElementById('sw-tip'); // 复用提示条展示余票/降级信息
-  function toast(msg){
-    tip.textContent=msg; tip.style.display='block';
-    clearTimeout(toast._t); toast._t=setTimeout(function(){tip.style.display='none';},2600);
+  var M=window.CRadarMock;if(!M)return;
+  /* BFF 基址：默认同源（部署到自有域名时同源即可）；
+     可用 localStorage.cradar_bffBase 指向真实 BFF，如 http://127.0.0.1:8787
+     探活成功则走真实接口，失败自动降级 mock（L0 零成本档：无 BFF 也能跑） */
+  var BASE=(function(){try{return (localStorage.getItem('cradar_bffBase')||'').replace(/\/$/,'');}catch(e){return'';}})();
+  var REAL_OK=false;
+  function gateway(p,pr){
+    if(M.enabled)return M.fetch(p,pr);
+    if(BASE){
+      return fetch(BASE+p+'?'+new URLSearchParams(pr||{}),{headers:{'Accept':'application/json'}})
+        .then(function(r){return r.json();})
+        .then(function(j){if(j&&j.code!==undefined)return j; throw new Error('bad');})
+        ['catch'](function(){return M.fetch(p,pr);});
+    }
+    return fetch(p+'?'+new URLSearchParams(pr||{})).then(function(r){return r.json();});
   }
-  // 统一网关：mock 开则走 mock，否则走真实 fetch
-  function gateway(path,params){
-    if(M.enabled) return M.fetch(path,params);
-    return fetch(path+'?'+new URLSearchParams(params||{})).then(function(r){return r.json();});
-  }
-  // 余票：仅用户手动点“查余票”触发，不轮询（DR-12）
-  window.CRadarQueryTicket=function(stationId){
-    var date=document.getElementById('dateSel').value;
-    return gateway('/cradar/ticket',{stationId:stationId,date:date}).then(function(res){
-      if(res.code===429){ toast('查询太频繁，请稍后再试'); return; }         // 限流降级
-      if(res.code===503){ toast('余票服务暂不可用'); return; }               // 上游失败降级
-      if(res.code===400){ toast('超出预售期，无法查询'); return; }
-      if(res.code===200){ toast(stationId+'：'+res.data.note); }
+  /* 探活：GET /cradar/health，成功则标记真实数据可用 */
+  window.CRadarProbeBFF=function(base){
+    var b=(base!==undefined?base:BASE);if(!b)return Promise.resolve(false);
+    return fetch(b.replace(/\/$/,'')+'/cradar/health',{headers:{'Accept':'application/json'}})
+      .then(function(r){return r.json();})
+      .then(function(j){REAL_OK=!!(j&&(j.code===200||j.status==='ok'));
+        if(REAL_OK&&base!==undefined){try{localStorage.setItem('cradar_bffBase',b.replace(/\/$/,''));}catch(e){}}
+        return REAL_OK;})['catch'](function(){REAL_OK=false;return false;});
+  };
+  window.CRadarBFFReal=function(){return REAL_OK;};
+  if(BASE)window.CRadarProbeBFF(BASE);
+  window.CRadarQueryTicket=function(id){
+    return gateway('/cradar/ticket',{stationId:id,date:depDate()}).then(function(res){
+      var el=$('tkv');if(!el)return;
+      if(res.code===429){el.textContent='查询太频繁，请稍后';return;}
+      if(res.code===503){el.textContent='余票服务暂不可用';return;}
+      if(res.code===400){el.textContent='超出预售期';return;}
+      if(res.code===200){el.textContent=res.data.note;el.style.color='#0F3D2E';}
     });
   };
-  // 晚点：3h 内查实时，>3h 标注推算，超时/403/429 降级计划时刻（不阻塞）——此处仅提示，不阻断圈层
-  window.CRadarQueryDelay=function(stationId,depInMin){
-    return gateway('/cradar/timetable',{stationId:stationId,depInMin:depInMin,date:document.getElementById('dateSel').value})
-      .then(function(res){
-        if(res.code!==200||!res.data) return;                    // 任何异常静默降级回计划时刻
-        var d=res.data.delay;
-        if(d&&d.delayMin!=null){ toast(stationId+(d.approximated?' 晚点(前站推算参考) ':' 晚点 ')+d.delayMin+'min'); }
-      })['catch'](function(){ /* 绝不阻塞圈层计算 */ });
+  window.CRadarQueryDelay=function(id,m){
+    return gateway('/cradar/timetable',{stationId:id,depInMin:m,date:depDate()}).then(function(res){
+      if(!res||res.code!==200||!res.data)return;var d=res.data.delay;
+      if(d&&d.delayMin!=null)toast(id+(d.approximated?' 约晚点(参考) ':' 晚点 ')+d.delayMin+'分');
+    })['catch'](function(){});
   };
-  // 演示：点击地图除展开外，附带查询该城市代表站余票（手动触发语义）
-  document.getElementById('map').addEventListener('dblclick',function(){
-    var multi=window.CRadarMock; // 双击代表“手动查余票”示例
-    var id=(STATIONS[0]||{}).stationId; if(id) window.CRadarQueryTicket(id);
-  });
-  // 暴露故障注入便于演示/测试
-  window.CRadarFault=function(kind,code){ M.setFault(kind,code); };
+  window.CRadarFault=function(k,c){M.setFault(k,c);};
 })();
 
-// ---- SW 注册 + 更新提示（DR-28：可选刷新，不强制 skipWaiting）----
+/* ---- SW ---- */
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('/sw.js').then(function(reg){
-    function showStale(){var s=document.getElementById('sw-stale-tip');
-      s.textContent='数据已更新，请刷新本标签页加载最新离线包';s.style.display='block';}
-    window.CRadarShowStale=showStale;
-    // 新打开/未受控的标签页：主动向 SW 取“待提示”标记（DR-28 多 Tab）
-    try{reg.active&&reg.active.postMessage({type:'QUERY_PENDING'});}catch(e){}
-    // BroadcastChannel 兜底：matchAll 拿不到未受控页面
-    try{var bc=new BroadcastChannel('cradar-sw');bc.onmessage=function(e){if(e.data&&e.data.type==='RELOAD_SOON')showStale();};}catch(e){}
-    function showTip(){if(reg.waiting){document.getElementById('sw-tip').style.display='block';}}
-    reg.addEventListener('updatefound',function(){
-      var nw=reg.installing;if(!nw)return;
-      nw.addEventListener('statechange',function(){if(nw.state==='installed'&&navigator.serviceWorker.controller)showTip();});
-    });
-    if(reg.waiting)showTip(); // 每次初始化 waiting 非空都重弹
-    document.getElementById('sw-now').onclick=function(){
-      if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
-      document.getElementById('sw-tip').style.display='none';
-    };
-    document.getElementById('sw-later').onclick=function(){
-      // 稍后：只隐藏提示，不调用 skipWaiting、不强制刷新（T-NET-03）
-      document.getElementById('sw-tip').style.display='none';
-    };
-  });
-  // SW -> 页面消息：缓存清空提示(DR-26) / 多 Tab 需刷新(DR-28)
+  navigator.serviceWorker.register('/sw.js').catch(function(){});
   navigator.serviceWorker.addEventListener('message',function(ev){
     var d=ev.data||{};
-    if(d.type==='CACHE_CLEARED'){
-      var c=document.getElementById('cache-tip');
-      c.style.display='block';
-      setTimeout(function(){c.style.display='none';},3000);
-    }else if(d.type==='RELOAD_SOON'||d.type==='PENDING_RELOAD_SOON'){
-      window.CRadarShowStale&&window.CRadarShowStale();
-    }
+    if(d.type==='CACHE_CLEARED'){var c=$('cache-tip');c.style.display='block';setTimeout(function(){c.style.display='none';},3000);}
   });
 }
-// 兼容自定义事件（测试可手动派发）
-window.addEventListener('sw-cache-cleared',function(){document.getElementById('cache-tip').style.display='block';setTimeout(function(){document.getElementById('cache-tip').style.display='none';},3000);});
 </script>
 </body>
 </html>
