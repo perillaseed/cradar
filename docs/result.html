@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRadar · 等时圈结果 P-02</title>
+<style>
+/* P-02 等时圈结果页（设计：条件区+摘要+模式/余票/范围/视图切换+列表） */
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#EEF4EE;color:#0F3D2E;max-width:480px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid #E2EAE3;border-radius:12px;padding:11px 12px;margin-bottom:10px}
+h1{font-size:16px;margin:4px 0 10px}
+.bar{height:9px;border-radius:5px;background:linear-gradient(90deg,#1B5E3A,#3E8E4E,#6FB04A,#9CC63A,#C7D22E,#E8D321)}
+.ticks{display:flex;justify-content:space-between;font-size:9px;color:#6B7B72;margin-top:3px}
+.summary{font-size:12px;font-weight:600;margin:8px 0 2px}
+.sub{font-size:10px;color:#6B7B72}
+.seg{display:flex;border:1px solid #CFDCCF;border-radius:9px;overflow:hidden;margin:6px 0}
+.seg button{flex:1;background:#fff;border:0;padding:6px 4px;font-size:11px;cursor:pointer;color:#333}
+.seg button.on{background:#3E8E4E;color:#fff;font-weight:600}
+.seg button.dis{opacity:.4;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed #EEF3EE;font-size:11px}
+.sw{width:34px;height:18px;border-radius:9px;background:#D5DED6;position:relative;cursor:pointer;flex:0 0 34px}
+.sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:#3E8E4E}.sw.on i{left:18px}
+input[type=date],input[type=time],select{font-size:11px;padding:4px;border-radius:6px;border:1px solid #CFDCCF;background:#fff;color:#111}
+.dual{position:relative;height:24px}
+.dual .track{position:absolute;top:10px;left:0;right:0;height:4px;background:#E4EAE4;border-radius:2px}
+.dual input[type=range]{position:absolute;width:100%;top:0;margin:0;-webkit-appearance:none;background:transparent;pointer-events:none}
+.dual input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #3E8E4E;pointer-events:auto}
+.item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #F0F5F0;font-size:12px}
+.item .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}
+.item .h{margin-left:auto;font-weight:700}
+.item .btn{background:#0F3D2E;color:#fff;border:0;border-radius:6px;padding:3px 7px;font-size:9px;cursor:pointer}
+.note{font-size:9.5px;color:#8A998F;margin-top:6px;line-height:1.5}
+a{color:#0F3D2E}
+</style>
+</head>
+<body>
+<h1>🛰 等时圈结果 <a href="index.html" style="font-size:11px;font-weight:400">← 回地图</a></h1>
+
+<div class="card">
+  <div class="summary" id="summary">当前筛选：1–8 小时，共 0 个可达高铁站</div>
+  <div class="sub" id="dataHint">计划时刻，未含晚点（离线）</div>
+  <div class="bar" style="margin-top:8px"></div>
+  <div class="ticks"><span>1h</span><span>2h</span><span>3h</span><span>4h</span><span>6h</span><span>8h</span><span>12h+</span></div>
+</div>
+
+<div class="card">
+  <div class="sub">出发日期 / 时刻（预售期内）</div>
+  <input type="date" id="d"><input type="time" id="t">
+  <div class="sub" style="margin-top:8px">模式（DR-13）</div>
+  <div class="seg" id="modeSeg">
+    <button class="on" data-m="FASTEST_ARRIVAL">最快到达</button>
+    <button data-m="SHORTEST_TRIP">最短行程</button>
+  </div>
+  <div class="sub">时长区间（DR-20）</div>
+  <div class="dual">
+    <div class="track"></div>
+    <input type="range" id="a" min="1" max="12" value="1">
+    <input type="range" id="b" min="1" max="12" value="8">
+  </div>
+  <div class="row"><span>余票/检票口（默认关）</span><div class="sw" id="tsw"><i></i></div></div>
+  <div class="row"><span>更新范围</span>
+    <select id="rg"><option>当前城市</option><option>指定多城</option><option>全部</option></select>
+  </div>
+  <div class="row"><span>视图</span>
+    <div class="seg" style="margin:0;width:150px"><button class="on">雷达圈</button><button class="dis">等时面</button></div>
+  </div>
+</div>
+
+<div class="card">
+  <h1 style="font-size:13px">可达车站</h1>
+  <div id="list"></div>
+  <div class="note">余票勾选不重算圈层（FR-TKT-03）；联网时标注“含晚点 +Nm”，离线标注“计划时刻，未含晚点”（DR-11）。超预售期日期不可选（DR-30）。</div>
+</div>
+<script>
+var H2B={1:0,2:1,3:2,4:3,6:4,8:5,12:6},BH=[1,2,3,4,6,8,12];
+var mode='FASTEST_ARRIVAL',lo=0,hi=5,ticket=false;
+try{var c=JSON.parse(localStorage.getItem('cradar_cfg')||'{}');if(c.mode)mode=c.mode;if(c.min!=null)lo=c.min;if(c.max!=null)hi=c.max;ticket=!!c.ticket;}catch(e){}
+var ST=[["天津西站",30],["天津南站",31],["沧州西站",48],["德州东站",75],["济南西站",82],["济南站",105],["泰安站",130],["曲阜东站",124],["徐州东站",142],["蚌埠南站",177],["南京南站",194],["上海虹桥站",248],["合肥南站",229],["杭州东站",337],["石家庄站",60],["郑州东站",138],["武汉站",235],["长沙南站",310],["西安北站",275],["太原南站",147],["沈阳北站",300],["福州站",433]];
+var COL=['#1B5E3A','#3E8E4E','#6FB04A','#9CC63A','#C7D22E','#E8D321'];
+function bOf(m){for(var i=0;i<6;i++)if(m<=BH[i]*60)return i;return 6;}
+function save(){try{var c=JSON.parse(localStorage.getItem('cradar_cfg')||'{}');c.mode=mode;c.min=lo;c.max=hi;c.ticket=ticket;localStorage.setItem('cradar_cfg',JSON.stringify(c));}catch(e){}}
+function render(){
+  var wm=(60-(new Date().getMinutes()%60))%60;
+  var rows=ST.map(function(s){return{n:s[0],m:mode==='FASTEST_ARRIVAL'?wm+s[1]:s[1]};}).filter(function(r){var b=bOf(r.m);return b>=lo&&b<=hi;});
+  rows.sort(function(x,y){return x.m-y.m;});
+  document.getElementById('summary').textContent='当前筛选：'+BH[lo]+'–'+(BH[Math.min(hi,6)])+' 小时，共 '+rows.length+' 个可达高铁站（'+(mode==='FASTEST_ARRIVAL'?'最快到达':'最短行程')+'）';
+  document.getElementById('list').innerHTML=rows.map(function(r){var b=bOf(r.m);return '<div class="item"><span class="dot" style="background:'+(COL[b]||'#E8D321')+'"></span><span>'+r.n+'</span><span class="h">'+(r.m/60).toFixed(1)+'h</span>'+(ticket?'<button class="btn">查余票</button>':'')+'</div>';}).join('')||'<div class="sub">该区间内暂无可达车站</div>';
+  document.getElementById('dataHint').textContent=(navigator.onLine?'联网 · 含晚点（计划时刻降级）':'离线 · 计划时刻，未含晚点（DR-11）');
+  save();
+}
+function sync(){var a=+document.getElementById('a').value,b=+document.getElementById('b').value;if(a>b){var t=a;a=b;b=t;}lo=H2B[a];hi=H2B[b];document.getElementById('summary')&&render();}
+['a','b'].forEach(function(id){document.getElementById(id).addEventListener('input',sync);});
+document.getElementById('modeSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');mode=b.dataset.m;render();});
+document.getElementById('tsw').addEventListener('click',function(){this.classList.toggle('on');ticket=this.classList.contains('on');render();});
+var d=new Date(),max=new Date(d.getTime()+14*864e5).toISOString().slice(0,10);
+var de=document.getElementById('d');de.min=d.toISOString().slice(0,10);de.max=max;de.value=d.toISOString().slice(0,10);
+document.getElementById('t').value=d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+render();
+</script>
+</body>
+</html>
