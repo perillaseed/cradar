@@ -226,3 +226,12 @@ function cradarDelayBadge(r) {
 }
 if (typeof window !== 'undefined') { window.CRadarDelayBadge = cradarDelayBadge; }
 if (typeof module !== 'undefined' && module.exports) { module.exports = { cradarDelayBadge: cradarDelayBadge }; }
+/* 日期/时刻变化：清缓存并按新时刻重绘 */
+window.CRadarApp=window.CRadarApp||{};
+window.CRadarApp.onScheduleChange=function(){
+  try{if(window.__cradarState){window.__cradarState.depDate=(document.getElementById('depDate')||{}).value||null;
+    window.__cradarState.depTime=(document.getElementById('depTime')||{}).value||null;}
+    if(typeof drawRadar==='function'){drawRadar();}
+    else if(typeof render==='function'){render();}
+  }catch(e){}
+};

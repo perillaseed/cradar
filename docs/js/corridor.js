@@ -54,12 +54,64 @@
     return map;
   }
 
-  // 瓦片可得性：OFFLINE_LOCAL / ONLINE / DEGRADED_FLAT（与 cradar_tiles.classify_tile_availability 对齐）
+  // 瓦片可得性：OFFLINE_LOCAL / ONLINE_AMAP / ONLINE_OSM / DEGRADED_FLAT
   var tileState = 'ONLINE';
+  var curLayer = null;
+
+  /* 读取地图源设置：offline | amap | osm
+   * 优先级：URL 参数 ?tile=amap|osm|offline > localStorage(mapSrc) > 默认 amap */
+  function getMapPref() {
+    try {
+      var q = null;
+      if (typeof location !== 'undefined' && location.search) {
+        q = new URLSearchParams(location.search).get('tile');
+      }
+      if (q === 'amap' || q === 'osm' || q === 'offline') return q;
+      var s = (typeof localStorage !== 'undefined') ? localStorage.getItem('mapSrc') : null;
+      if (s === 'amap' || s === 'osm' || s === 'offline') return s;
+    } catch (e) {}
+    return 'amap';
+  }
+  function getAmapKey() {
+    try { return (localStorage.getItem('amapKey') || '').trim(); } catch (e) { return ''; }
+  }
+
+  /* 高德瓦片：webrd（路网）/ vec（矢量街图）；国内可直连，中文注记 */
+  function amapLayers(key) {
+    var sub = ['webrd01','webrd02','webrd03','webrd04'];
+    var base = L.tileLayer('https://{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&style=7&x={x}&y={y}&z={z}' + (key ? ('&key=' + encodeURIComponent(key)) : ''),
+      { subdomains: sub, maxZoom: 18, opacity: 0.9, attribution: '&copy; 高德地图 AutoNavi', errorTileUrl: blankTile() });
+    var label = L.tileLayer('https://{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&style=8&x={x}&y={y}&z={z}' + (key ? ('&key=' + encodeURIComponent(key)) : ''),
+      { subdomains: sub, maxZoom: 18, opacity: 0.9, attribution: '&copy; 高德地图', errorTileUrl: blankTile() });
+    return L.layerGroup([base, label]);
+  }
+
+  function blankTile() {
+    return 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  }
+
   function setupTileLayers(map) {
-    var blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+    var blank = blankTile();
     var manifest = (global.CRadarTileManifest || null);
     var offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+    var pref = getMapPref();
+
+    // 在线且选高德：优先高德（国内可直连、中文注记）
+    if (!offline && pref === 'amap') {
+      var g = amapLayers(getAmapKey());
+      var failed = 0;
+      g.eachLayer(function (ly) {
+        ly.on('tileerror', function () { failed++; if (failed > 8) { tileState = 'DEGRADED_FLAT'; showTileTip(tileState); } });
+        ly.on('load', function () { if (failed <= 8) { tileState = 'ONLINE_AMAP'; showTileTip(tileState); } });
+      });
+      g.addTo(map); curLayer = g;
+      tileState = 'ONLINE_AMAP'; showTileTip(tileState);
+      // 离线瓦片作为底垫（有则用，无则不影响）
+      if (manifest && manifest.urlTemplate) {
+        try { L.tileLayer(manifest.urlTemplate, { minZoom: manifest.zMin || 5, maxZoom: manifest.zMax || 11, opacity: 0.5, errorTileUrl: blank }).addTo(map); } catch (e) {}
+      }
+      return;
+    }
     // 1) 离线本地瓦片（若 manifest 声明且非纯在线）
     if (manifest && manifest.urlTemplate) {
       var local = L.tileLayer(manifest.urlTemplate, {
@@ -72,15 +124,29 @@
       // 在线时也叠加本地已缓存瓦片作为底（缺失格由在线层补）
       local.addTo(map);
     }
-    // 2) 在线 OSM 回退
-    var online = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      { maxZoom: 18, opacity: 0.75, attribution: '&copy; OpenStreetMap', errorTileUrl: blank });
-    var failed = 0;
-    online.on('tileerror', function () { failed++; if (failed > 6) { tileState = 'DEGRADED_FLAT'; showTileTip(tileState); } });
-    online.on('load', function () { if (failed <= 6) { tileState = 'ONLINE'; showTileTip(tileState); } });
-    online.addTo(map);
-    tileState = offline ? 'DEGRADED_FLAT' : 'ONLINE';
+    // 2) 在线 OSM 回退（用户显式选 osm，或高德失败后由 switchTile 切换）
+    if (pref === 'osm' && !offline) {
+      var online = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { maxZoom: 18, opacity: 0.75, attribution: '&copy; OpenStreetMap', errorTileUrl: blank });
+      var failed = 0;
+      online.on('tileerror', function () { failed++; if (failed > 6) { tileState = 'DEGRADED_FLAT'; showTileTip(tileState); } });
+      online.on('load', function () { if (failed <= 6) { tileState = 'ONLINE_OSM'; showTileTip(tileState); } });
+      online.addTo(map); curLayer = online;
+      tileState = 'ONLINE_OSM'; showTileTip(tileState);
+      return;
+    }
+    tileState = offline ? 'DEGRADED_FLAT' : 'ONLINE_AMAP';
     showTileTip(tileState);
+  }
+
+  /* 运行时切底图源：'amap' | 'osm' | 'offline' */
+  function switchTile(map, src) {
+    if (!map) return;
+    try {
+      if (curLayer) { map.removeLayer(curLayer); curLayer = null; }
+      localStorage.setItem('mapSrc', src);
+    } catch (e) {}
+    setupTileLayers(map);
   }
 
   function showTileTip(state) {
@@ -88,13 +154,16 @@
     var el = document.getElementById('tile-tip');
     if (!el) return;
     if (state === 'OFFLINE_LOCAL') el.textContent = '离线瓦片模式（本地底图）';
-    else if (state === 'DEGRADED_FLAT') el.textContent = '无底图：离线瓦片缺失，已降级为纯走廊面+站点';
+    else if (state === 'ONLINE_AMAP') el.textContent = '在线底图 · 高德';
+    else if (state === 'ONLINE_OSM') el.textContent = '在线底图 · OSM';
+    else if (state === 'DEGRADED_FLAT') el.textContent = '无底图：在线瓦片不可达，已降级为纯走廊面+站点';
     else el.textContent = '在线底图';
     el.style.display = 'inline';
   }
 
   // 供外部/测试查询当前瓦片态
   function getTileState() { return tileState; }
+  function getCurLayer() { return curLayer; }
 
   // 载入数据：优先 pack 的 corridor GeoJSON；否则由 stations 现算散点
   function setData(payload) {
@@ -291,7 +360,9 @@
     showSwTip: function (m) { showTip('sw-tip', m); },
     showCacheTip: function (m) { showTip('cache-tip', m); },
     showMemTip: function (m) { showTip('mem-tip', m); },
-    getTileState: getTileState, setupTileLayers: setupTileLayers,
+    switchTileUI: function(src){try{switchTile(map,src);}catch(e){}},
+    applyTheme: function(dark){try{map.getContainer().classList.toggle('dark',!!dark);}catch(e){}},
+    getTileState: getTileState, getMapPref: getMapPref, switchTile: switchTile, setupTileLayers: setupTileLayers,
     _state: state,
     registerSW: registerSW
   };

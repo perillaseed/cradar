@@ -175,7 +175,11 @@
   .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:74px;background:rgba(15,61,46,.94);color:#fff;
     padding:6px 12px;border-radius:14px;font-size:10.5px;display:none;z-index:60;white-space:nowrap;max-width:88%}
 </style>
-</head>
+<style id="cradar-dark">
+body.dark{background:#0f1115;color:#e5e7eb;}
+body.dark .card,body.dark .sheet,body.dark .panel,body.dark .topbar{background:#171a21!important;color:#e5e7eb!important;border-color:#2a2f3a!important;}
+body.dark .muted,body.dark .sub{color:#9aa3b2!important;}
+</style></head>
 <body>
 <div class="phone">
 
@@ -433,6 +437,9 @@
 <script src="js/cradar_states.js"></script>
 <script src="js/radarring.js"></script>
 <script src="js/mock_adapter.js"></script>
+<script src="js/cradar_offline.js"></script>
+<script src="js/cradar_trains.js"></script>
+<script src="js/cradar_board.js"></script>
 <script>window.CRadarDataVersion={schema:"1.6.9",source:"12306标杆车次计划时刻",stations:25,generatedAt:"2026-12-16"};</script>
 <script>
 var ORIGIN={"stationId": "BJP", "cityId": "beijing", "city": "北京", "station": "北京南站", "lng": 116.385126, "lat": 39.871153};
@@ -443,6 +450,11 @@ var PY={"beijing":"bj","tianjin":"tj","jinan":"jn","nanjing":"nj","shanghai":"sh
 function $(id){return document.getElementById(id);}
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none';},2400);}
 function ls(k,v){if(v===undefined){try{return localStorage.getItem('cradar_'+k);}catch(e){return null;}}try{localStorage.setItem('cradar_'+k,v);}catch(e){}}
+/* 内置计划时刻（样例，非实时）：优先 offline pack，否则同步拉 web/data/cradar-stations.json */
+var CRADAR_TRAINS=(function(){try{var p=JSON.parse(ls('pack'));if(p&&p.trains&&p.trains.length)return p.trains;}catch(e){}
+  try{var r=new XMLHttpRequest();r.open('GET','data/cradar-stations.json',false);r.send(null);var d=JSON.parse(r.responseText);if(d&&d.trains)return d.trains;}catch(e){}
+  return [];})();
+window.CRADAR_TRAINS=CRADAR_TRAINS;
 
 /* 配置持久化（设计：localStorage 源站/时间/滑块/余票/范围） */
 function saveState(){ls('cfg',JSON.stringify({origin:ORIGIN,mode:state.mode,min:state.minBucket,max:state.maxBucket,ticket:state.ticket,multi:state.multi,depDate:state.depDate,depMin:state.depMin}));}
@@ -591,49 +603,139 @@ function buildSuggest(q){
     };
     box.appendChild(row);
   });
+  /* 车站级结果：直接选到具体车站 */
+  if(q){
+    var sts=STATIONS.filter(function(s){
+      return s.station.toLowerCase().indexOf(q)>=0||s.city.toLowerCase().indexOf(q)>=0||(PY[s.cityId]||'').indexOf(q)>=0;
+    }).slice(0,6);
+    if(sts.length){
+      box.innerHTML+='<div class="grp">车站</div>';
+      sts.forEach(function(s){
+        var row=document.createElement('div');row.className='row';
+        row.innerHTML='<div>'+s.station+'　<span class="sub">'+s.city+' · '+(s.duration_min/60).toFixed(1)+'h</span></div>';
+        row.onclick=function(){
+          ORIGIN={stationId:s.stationId,cityId:s.cityId,city:s.city,station:s.station,lng:s.lng,lat:s.lat};
+          state.expanded={};$('selCity').textContent=s.city;$('selStation').textContent=s.station;
+          $('searchWrap').style.display='none';box.style.display='none';$('cityInput').value='';render();
+        };
+        box.appendChild(row);
+      });
+    }
+  }
   box.style.display='block';
 }
 
 /* ---- 详情卡（P-03 简版，展开到 station）---- */
 function openSheet(rec){
-  $('shName').textContent=rec.kind==='city'?rec.city:rec.station;
+  var T=window.CRadarTrains;
+  var isCity=rec.kind==='city';
+  var toId=rec.stationId||(rec.stations&&rec.stations[0]&&rec.stations[0].stationId)||'';
+  var toName=rec.station||rec.city||'';
+  $('shName').textContent=toName;
   var hrs=(rec.duration_min/60).toFixed(1);
-  $('shMeta').textContent=(rec.city||'')+' · 约 '+hrs+' 小时 · '+(rec.kind==='city'?rec.count+' 个高铁站':'高铁站');
+  $('shMeta').textContent=(rec.city||'')+' · 约 '+hrs+' 小时 · '+(isCity?(rec.count+' 个高铁站'):'高铁站');
   var b=$('shBody');b.innerHTML='';
-  b.innerHTML+='<div class="tagline"><span class="tg">高铁</span><span class="tg mute">计划时刻</span></div>';
-  var kv=[['车站',rec.station||rec.city],['用时',hrs+' 小时'],['里程','约 '+Math.round(hrs*250)+' km（估）'],['检票口',state.ticket?'—':'开启余票开关后查询']];
+  b.innerHTML+='<div class="tagline"><span class="tg">高铁</span><span class="tg mute">'+(T&&T.hasBFF()?'实时':'计划时刻')+'</span></div>';
+  var kv=[['到达站',toName],['最快用时',hrs+' 小时'],['里程','约 '+Math.round(hrs*250)+' km（估）']];
   kv.forEach(function(r){var d=document.createElement('div');d.className='kv';d.innerHTML='<span class="k">'+r[0]+'</span><span class="v">'+r[1]+'</span>';b.appendChild(d);});
-  if(rec.kind==='city'&&rec.stations){
-    var t=document.createElement('div');t.style.marginTop='8px';t.innerHTML='<div class="kv"><span class="k">直达班次</span></div>';
-    rec.stations.forEach(function(s){
-      var r=document.createElement('div');r.className='trainrow';
-      r.innerHTML='<span class="no">G'+trainNo(s.stationId)+'</span><span class="tm">'+(s.duration_min/60).toFixed(1)+'h</span><span style="font-size:10px;color:#6B7B72">'+s.station+'</span><span class="gate">检票</span>';
-      t.appendChild(r);
+
+  /* 同站其他高铁站切换（点车站才能选到具体站） */
+  var sibs=(rec.stations&&rec.stations.length>1)?rec.stations:null;
+  if(sibs){
+    var sw=document.createElement('div');sw.style.cssText='margin:8px 0 4px;font-size:10px;color:#6B7B72';sw.textContent='本城高铁站（点选看车次）';
+    b.appendChild(sw);
+    var box=document.createElement('div');box.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
+    sibs.slice().sort(function(x,y){return x.duration_min-y.duration_min;}).forEach(function(s){
+      var chip=document.createElement('button');chip.textContent=s.station+' '+(s.duration_min/60).toFixed(1)+'h';
+      chip.style.cssText='font-size:9.5px;padding:2px 7px;border-radius:8px;border:1px solid '+(s.stationId===toId?'#0F3D2E':'#D9E5DC')+';background:'+(s.stationId===toId?'#0F3D2E':'#fff')+';color:'+(s.stationId===toId?'#fff':'#0F3D2E')+';cursor:pointer';
+      chip.onclick=function(){openSheet({kind:'station',station:s.station,stationId:s.stationId,city:rec.city,duration_min:s.duration_min});};
+      box.appendChild(chip);
     });
-    b.appendChild(t);
+    b.appendChild(box);
   }
-  if(state.ticket){
-    var tb=document.createElement('div');tb.className='ticketbox';
-    tb.innerHTML='<span>余票</span><b id="tkv">点右侧查询</b><button class="ticketbtn" id="tkbtn">查余票</button>';
-    b.appendChild(tb);
-    $('tkbtn').onclick=function(){window.CRadarQueryTicket&&window.CRadarQueryTicket(rec.stationId||(rec.stations&&rec.stations[0]&&rec.stations[0].stationId)||'UNK');};
+
+  /* 直达车次列表 */
+  var tl=document.createElement('div');tl.style.marginTop='6px';
+  tl.innerHTML='<div class="kv"><span class="k">直达车次</span><span class="v" style="font-size:9.5px;color:#6B7B72">计划时刻 · 点行查余票/检票口</span></div>';
+  var list=[],passed=0;
+  tl.innerHTML='<div class="kv"><span class="k">直达车次</span><span class="v" style="font-size:9.5px;color:#6B7B72">图定计划时刻 · 点行跳 12306 查余票/检票口</span></div>';
+  var loadingTr=document.createElement('div');loadingTr.style.cssText='font-size:10px;color:#6B7B72;padding:6px 0';
+  loadingTr.textContent='车次加载中…';tl.appendChild(loadingTr);
+  b.appendChild(tl);
+  function renderList(list,passed){
+    loadingTr.style.display='none';
+    if(!list.length){
+      var em=document.createElement('div');em.style.cssText='font-size:10px;color:#6B7B72;padding:6px 0';
+      em.textContent=passed>0?('今日 '+passed+' 趟已发车，可改出发时刻查看'):'该站暂无直达车次（离线时刻表）';
+      tl.appendChild(em);
+    }else{
+      list.slice(0,8).forEach(function(t){
+        var row=document.createElement('div');row.className='trainrow';row.style.cursor='pointer';
+        row.innerHTML='<span class="no">'+t.no+'</span><span class="tm">'+T.hhmm(t.dep)+'→'+T.hhmm(t.arr)+'</span>'
+          +'<span style="font-size:9.5px;color:#6B7B72">'+(t.dur/60).toFixed(1)+'h</span>'
+          +'<span class="gate" data-gate="'+t.no+'">检票</span><span class="tk" data-tk="'+t.no+'" style="font-size:9px;color:#0F3D2E;margin-left:4px">余票</span>';
+        row.onclick=function(ev){
+          if(ev.target.dataset&&ev.target.dataset.tk){queryTk(t);return;}
+          if(ev.target.dataset&&ev.target.dataset.gate){queryGt(t);return;}
+          queryTk(t);
+        };
+        tl.appendChild(row);
+      });
+    }
+    if(tkbtn)tkbtn.textContent=(list.length?'12306查余票':'查询');
+    refreshTripBtn(list);
   }
-  /* 加入行程：把当前详情卡落到行程页“当前行程” */
+  var tkbtn=null;
+  if(T&&toId){
+    Promise.resolve(T.listTrains(ORIGIN.stationId,toId,depMinutes())).then(function(r){
+      list=r.list||[];passed=r.passed||0;renderList(list,passed);
+    }).catch(function(){renderList([],0);});
+  }else{ renderList([],0); }
+
+  /* 余票/检票结果显示区 */
+  var info=document.createElement('div');info.className='ticketbox';info.style.display='none';info.id='tkInfo';
+  info.innerHTML='<span id="tkInfoTxt">—</span><button class="ticketbtn" id="tkClose">收起</button>';
+  b.appendChild(info);
+  function showInfo(txt){var e=$('tkInfo');e.style.display='flex';$('tkInfoTxt').textContent=txt;}
+
+  function queryTk(t){
+    showInfo(t.no+' 正在打开 12306 查票页…');
+    if(!T){showInfo('离线数据未就绪');return;}
+    T.queryTicket(t.no,depDate(),ORIGIN.stationId,toId,function(v){showInfo(t.no+' '+v.text);});
+  }
+  function queryGt(t){
+    showInfo(t.no+' 正在打开 12306 车站大屏…');
+    if(!T){showInfo('离线数据未就绪');return;}
+    T.queryGate(t.no,depDate(),toId,function(v){showInfo(t.no+' '+v.text);});
+  }
+  function refreshTripBtn(cur){ /* 行程按钮保持可用 */ }
+  function no_to_sheet(t){return t.no;}
+
+  /* 全局余票开关：查第一趟 */
+  var tb=document.createElement('div');tb.className='ticketbox';
+  tb.innerHTML='<span>余票</span><b id="tkv">'+(state.ticket?(list.length?'点车次查询':'—'):'开启余票开关后查询')+'</b>'
+    +'<button class="ticketbtn" id="tkbtn">'+(list.length?'12306查余票':'查询')+'</button>';
+  b.appendChild(tb);
+  $('tkbtn').onclick=function(){if(list.length)queryTk(list[0]);else showInfo('该站暂无直达车次');};
+  var ic=$('tkInfo');if(ic)ic.querySelector('#tkClose').onclick=function(){ic.style.display='none';};
+
+  /* 加入行程 */
   var addBtn=document.createElement('div');addBtn.className='ticketbox';
   addBtn.innerHTML='<span>行程</span><b style="font-size:10px;color:#6B7B72">存到本地</b><button class="ticketbtn" id="tkAddTrip">加入行程</button>';
   b.appendChild(addBtn);
   $('tkAddTrip').onclick=function(){
+    var first=list[0];
     window.CRadarAddTrip&&window.CRadarAddTrip({
-      _id:Date.now()+'', no:'G'+trainNo(rec.stationId||(rec.stations&&rec.stations[0].stationId)||'UNK'),
-      from:(ORIGIN&&ORIGIN.station)||'北京南站', to:rec.station||rec.city, toId:rec.stationId||'',
+      _id:Date.now()+'', no:first?first.no:('G'+(window.trainNo?trainNo(toId):'')),
+      from:(ORIGIN&&ORIGIN.station)||'北京南站', to:toName, toId:toId,
       date:depDate(), time:String(Math.floor(depMinutes()/60)).padStart(2,'0')+':'+String(depMinutes()%60).padStart(2,'0'),
-      gate:state.ticket?'—':'开启余票后查询'
+      gate:'—'
     });
     closeSheet();
   };
   $('sheet').classList.add('up');
 }
-/* 车次号：按站ID稳定派生（同一站每次一致，非随机） */
+
 function trainNo(id){var h=0;id=id||'';for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%9000;return 1000+h;}
 function closeSheet(){$('sheet').classList.remove('up');}
 
@@ -759,8 +861,10 @@ $('setRange').addEventListener('click',function(e){
 $('setTheme').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   [].forEach.call(this.children,function(x){x.classList.remove('on')});b.classList.add('on');
-  document.body.style.filter=b.dataset.th==='dark'?'invert(.92) hue-rotate(180deg)':'';
-  toast(b.dataset.th==='dark'?'深色模式（示意）':'浅色模式');
+  document.body.classList.toggle('dark',b.dataset.th==='dark');
+  try{localStorage.setItem('theme',b.dataset.th==='dark'?'dark':'light');}catch(e){}
+    toast(b.dataset.th==='dark'?'深色模式已开':'浅色模式');
+    if(window.CRadarCorridor&&CRadarCorridor.applyTheme)CRadarCorridor.applyTheme(b.dataset.th==='dark');
 });
 $('setCVD').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
@@ -885,6 +989,56 @@ if('serviceWorker' in navigator){
     if(d.type==='CACHE_CLEARED'){var c=$('cache-tip');c.style.display='block';setTimeout(function(){c.style.display='none';},3000);}
   });
 }
+  /* ===== 日期/时刻改动 -> 重算雷达圈 ===== */
+  function onScheduleChange(){
+    try{
+      if(window.CRadarApp&&CRadarApp.onScheduleChange){CRadarApp.onScheduleChange();}
+      else if(window.renderRadar){renderRadar();}
+      // 清空与时刻强相关的缓存（车次列表/大屏）
+      try{Object.keys(localStorage).forEach(function(k){
+        if(/^cradar:(trains|board):/.test(k))localStorage.removeItem(k);
+      });}catch(e){}
+      toast('已按 '+((document.getElementById('depDate')||{}).value||'今天')+' '+((document.getElementById('depTime')||{}).value||'')+' 重新计算');
+    }catch(e){}
+  }
+  (function bindSchedule(){
+    ['depDate','depTime'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el&&!el.dataset.rebound){el.addEventListener('change',onScheduleChange);el.dataset.rebound='1';}
+    });
+  })();
+  window.CRadarSchedule={onChange:onScheduleChange};
+  /* ===== 登录页（本机档案，不接 12306） ===== */
+  (function(){
+    var cd=0,timer=null;
+    var send=document.getElementById('lgSend'),ph=document.getElementById('lgPhone'),
+        code=document.getElementById('lgCode'),sub=document.getElementById('lgSubmit');
+    if(send)send.addEventListener('click',function(){
+      if(cd>0)return;
+      if(!/^1\d{10}$/.test((ph.value||'').trim())){toast('手机号格式不对');return;}
+      cd=60;send.textContent=cd+'s 后重发';send.style.color='#9ca3af';send.style.borderColor='#e5e7eb';
+      timer=setInterval(function(){cd--;if(cd<=0){clearInterval(timer);send.textContent='发送';
+        send.style.color='#16a34a';send.style.borderColor='#16a34a';}else{send.textContent=cd+'s 后重发';}},1000);
+      toast('验证码已发送（演示，任意 6 位）');
+    });
+    function doLogin(){
+      var v=(ph.value||'').trim(),c=(code.value||'').trim();
+      if(!/^1\d{10}$/.test(v)){toast('手机号格式不对');return;}
+      if(!/^\d{6}$/.test(c)){toast('请输入 6 位验证码');return;}
+      var prof={phone:v,at:Date.now()};
+      try{localStorage.setItem('cradar:profile',JSON.stringify(prof));}catch(e){}
+      try{(document.querySelectorAll('#pgLogin [data-goto]')[0]||{}).click();}catch(e){}
+      toast('已登录（本机）');
+      var t=document.getElementById('setProfile'); if(t)t.textContent='已登录 '+v.replace(/(\d{3})\d{4}(\d{4})','$1****$2');
+    }
+    if(sub)sub.addEventListener('click',doLogin);
+    // 设置页展示档案状态
+    try{
+      var p=JSON.parse(localStorage.getItem('cradar:profile')||'null');
+      var el=document.getElementById('setProfile');
+      if(el)el.textContent=p?('已登录 '+p.phone.replace(/(\d{3})\d{4}(\d{4})','$1****$2')):'未登录';
+    }catch(e){}
+  })();
 </script>
 </body>
 </html>
