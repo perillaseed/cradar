@@ -1029,14 +1029,14 @@ if('serviceWorker' in navigator){
       try{localStorage.setItem('cradar:profile',JSON.stringify(prof));}catch(e){}
       try{(document.querySelectorAll('#pgLogin [data-goto]')[0]||{}).click();}catch(e){}
       toast('已登录（本机）');
-      var t=document.getElementById('setProfile'); if(t)t.textContent='已登录 '+v.replace(/(\d{3})\d{4}(\d{4})','$1****$2');
+      var t=document.getElementById('setProfile'); if(t)t.textContent='已登录 '+v.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2');
     }
     if(sub)sub.addEventListener('click',doLogin);
     // 设置页展示档案状态
     try{
       var p=JSON.parse(localStorage.getItem('cradar:profile')||'null');
       var el=document.getElementById('setProfile');
-      if(el)el.textContent=p?('已登录 '+p.phone.replace(/(\d{3})\d{4}(\d{4})','$1****$2')):'未登录';
+      if(el)el.textContent=p?('已登录 '+p.phone.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2')):'未登录';
     }catch(e){}
   })();
 </script>
